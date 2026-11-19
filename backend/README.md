@@ -292,7 +292,7 @@ A refused request gets status 429. The response has a `Retry-After` header in se
 
 The limits are kept in memory. They reset when the server restarts, which on Render's free plan includes waking from sleep. Uploads from the desktop app have their own older limit of about 20 per minute for each device. See `ratelimit.go`.
 
-**Finding the real network address.** On Render the server never sees the visitor's connection. The address arrives in the `X-Forwarded-For` header as a chain. Each proxy adds the address it received the request from, and nothing removes what the visitor sent to begin with. The left end of the chain can therefore be faked. `TRUSTED_PROXY_HOPS` is how many trusted proxies add an entry, counted from the right end. `0` ignores the header and uses the connection itself, which is right for local development. `1` uses the last entry. On Render the value is `1`: checked on the live site in 2026-11, the header held two addresses and the visitor's real one was the last, added by Render's own proxy. If Render changes this, check again with `LOG_CLIENT_IP=1`: sign in and compare the logged "chosen" address with your own public address. If the chain is shorter than expected the connection's own address is used. IPv6 addresses are grouped by their first 64 bits.
+**Finding the real network address.** On Render the server never sees the visitor's connection. The address arrives in the `X-Forwarded-For` header as a chain. Each proxy adds the address it received the request from, and nothing removes what the visitor sent to begin with. The left end of the chain can therefore be faked. `TRUSTED_PROXY_HOPS` is how many trusted proxies add an entry, counted from the right end. `0` ignores the header and uses the connection itself, which is right for local development. `1` uses the last entry. On Render the value is `3`. Checked on the live site on 2026-11-19, the header looks like `visitor, cloudflare-edge, render-internal`, for example `27.x.x.x, 172.70.x.x, 10.27.x.x`: Cloudflare adds the visitor, Render's network adds Cloudflare, and Render's local proxy adds its internal address. A faked header only adds entries in front of the visitor, so counting 3 from the right still finds the real address. If Render changes its setup, check again with `LOG_CLIENT_IP=1`: sign in and compare the logged "chosen" address with your own public address. A number that is too high falls back to the connection's own address, shared by every visitor. A number that is too low picks a Cloudflare or Render address, shared by many visitors. Neither lets a faked header pick the address. If the chain is shorter than expected the connection's own address is used. IPv6 addresses are grouped by their first 64 bits.
 
 ### What stops mistakes and abuse
 
@@ -401,7 +401,7 @@ Each uses `DATABASE_URL`, so it can be pointed at any database from your own mac
 | `BREVO_API_KEY` | with `brevo` | none | Brevo API key. Secret. |
 | `EMAIL_FROM` | with `brevo` | none | Sender address confirmed in Brevo |
 | `EMAIL_FROM_NAME` | no | `KeyCount` | Sender display name |
-| `TRUSTED_PROXY_HOPS` | no | `0` | See "Attempt limits". `1` on Render. |
+| `TRUSTED_PROXY_HOPS` | no | `0` | See "Attempt limits". `3` on Render. |
 | `LOG_CLIENT_IP` | no | off | Set to `1` to log how the network address was chosen. For a one-time check only. |
 | `TEST_DATABASE_URL` | tests only | none | A database whose name ends in `_test`. The tests erase it. |
 
@@ -421,7 +421,7 @@ Steps on other websites for this release. Menu names may differ slightly from wh
 1. Neon. Create a backup branch as described under "Migrations" and leave it untouched.
 2. Neon. Create a second branch from main for a dry run, for example `migration-test`, and copy its connection string.
 3. Your machine, in `backend/`. Run `DATABASE_URL="MIGRATION_TEST_CONNECTION_STRING" go run . migrate up`. This runs the real migrations against the copy. It should print that the database matches the baseline and that migration 2 was applied. If it prints differences or an error instead, stop and do not deploy: the live server would refuse to start in the same way. Then delete the `migration-test` branch.
-4. Render, in the Environment tab of the backend service. Add `APP_URL`, `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `TRUSTED_PROXY_HOPS=1` and, for the first check only, `LOG_CLIENT_IP=1`. Confirm `ALLOWED_ORIGINS` still lists the website address.
+4. Render, in the Environment tab of the backend service. Add `APP_URL`, `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `TRUSTED_PROXY_HOPS=3` and, for the first check only, `LOG_CLIENT_IP=1`. Confirm `ALLOWED_ORIGINS` still lists the website address.
 
 **The deploy**
 

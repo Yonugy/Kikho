@@ -121,12 +121,12 @@ func TestClientIP(t *testing.T) {
 		want   string
 	}{
 		{"hops 0 ignores the header", "10.0.0.5:4000", []string{"6.6.6.6"}, 0, "10.0.0.5"},
-		// The shape seen on Render in 2026-11: something on the visitor's
-		// side, then the visitor's real address added by Render's proxy.
-		{"render shape, last entry is the visitor", "[::1]:4000", []string{"198.51.100.20, 203.0.113.7"}, 1, "203.0.113.7"},
-		{"render with a single entry", "[::1]:4000", []string{"203.0.113.7"}, 1, "203.0.113.7"},
-		{"faked entries on the left are ignored", "[::1]:4000", []string{"6.6.6.6, 7.7.7.7, 203.0.113.7"}, 1, "203.0.113.7"},
-		{"faked header sent as a separate line", "[::1]:4000", []string{"6.6.6.6", "203.0.113.7"}, 1, "203.0.113.7"},
+		// The shape seen on Render on 2026-11-19: visitor, Cloudflare edge,
+		// Render internal address, with the connection from [::1].
+		{"render shape, three hops", "[::1]:4000", []string{"203.0.113.7, 172.70.189.47, 10.27.20.230"}, 3, "203.0.113.7"},
+		{"render, faked entries in front are ignored", "[::1]:4000", []string{"1.2.3.4, 6.6.6.6, 203.0.113.7, 172.70.189.47, 10.27.20.230"}, 3, "203.0.113.7"},
+		{"render, faked header sent as a separate line", "[::1]:4000", []string{"1.2.3.4", "203.0.113.7, 172.70.189.47, 10.27.20.230"}, 3, "203.0.113.7"},
+		{"one hop takes the last entry", "[::1]:4000", []string{"6.6.6.6, 203.0.113.7"}, 1, "203.0.113.7"},
 		{"two trusted proxies", "10.0.0.5:4000", []string{"6.6.6.6, 203.0.113.7, 104.22.17.40"}, 2, "203.0.113.7"},
 		{"chain too short falls back to the connection", "10.0.0.5:4000", []string{"104.22.17.40"}, 2, "10.0.0.5"},
 		{"no header falls back to the connection", "10.0.0.5:4000", nil, 1, "10.0.0.5"},

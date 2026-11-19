@@ -25,14 +25,24 @@ import (
 //
 //	0  ignore the header and use the connection's own address. Right for
 //	   local development, where nothing sits in front of the server.
-//	1  the last entry. Right for Render.
+//	1  the last entry.
 //	N  the Nth entry from the right.
 //
-// Render, checked on the live site with LOG_CLIENT_IP on 2026-11: the
-// header held two addresses and the visitor's real address was the LAST
-// one, so the value is 1. (Fixed the same day: this used to skip one
-// entry too many, so 1 never picked the visitor's entry and the check
-// logged the shared [::1] connection address instead.)
+// Render, checked on the live site with LOG_CLIENT_IP on 2026-11-19: the
+// connection comes from [::1] and the header looks like
+//
+//	visitor, cloudflare-edge (172.x), render-internal (10.x)
+//
+// Cloudflare added the visitor, Render's network added Cloudflare, and
+// Render's local proxy added its own internal address. Three trusted
+// hops, so the value on Render is 3. A faked header only adds entries in
+// front of the visitor, so counting 3 from the right still lands on the
+// real address.
+//
+// If Render changes its setup, re-check with LOG_CLIENT_IP. Too high a
+// number falls back to the shared connection address below. Too low a
+// number picks a Cloudflare or Render address, shared by many visitors.
+// Neither lets a faked header choose the key.
 //
 // If the chain is shorter than expected the connection's own address is
 // used instead. That can only make the limit stricter (many visitors
