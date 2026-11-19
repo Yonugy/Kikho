@@ -1,18 +1,35 @@
-# KeyCount Backend — Phase 2
+# KeyCount Backend
 
-A small Go API implementing Phase 2 of the roadmap: auth, device
-registration, and ingest for the data `agent.py` collects locally.
-Written against the stdlib `net/http` (Go 1.22+ method/path routing, no
-external router) plus `database/sql` + `lib/pq` for Postgres, `bcrypt` for
-password hashing, and `golang-jwt/jwt/v5` for login tokens.
+A small Go API: accounts, device registration, and ingest for the data
+the desktop agent collects locally. Written against the stdlib `net/http`
+(Go 1.22+ method/path routing, no external router) plus `database/sql` +
+`lib/pq` for Postgres, `bcrypt` for password hashing,
+`golang-jwt/jwt/v5` for login tokens, and `pressly/goose` for database
+migrations.
+
+Where to look:
+
+- [Endpoints](#endpoints) lists every route.
+- [Accounts and sign-in](#accounts-and-sign-in) explains signing up,
+  signing in, passwords, email verification, account changes and every
+  way each can fail.
+- [Email](#email), [Migrations](#migrations),
+  [Environment variables](#environment-variables) and
+  [Third-party setup](#third-party-setup) cover running it for real users.
+- The dated sections further down are the history of earlier changes.
 
 ## Endpoints
 
 | Method | Path                        | Auth               | What it does |
 |---|---|---|---|
 | GET  | `/v1/healthz`                | none               | Liveness check |
-| POST | `/v1/auth/signup`            | none               | Create a user, returns a JWT |
-| POST | `/v1/auth/login`              | none               | Returns a JWT |
+| POST | `/v1/auth/signup`            | none               | Body `{email, username, password}`. Creates an unverified account, emails a verification link, and returns an access token, a refresh token and `email_verified: false`. Limited to 5 per hour per network address. |
+| POST | `/v1/auth/login`              | none               | Body `{email, password}`. Returns an access token, a refresh token and `email_verified`. Same 401 for an unknown email and a wrong password. Limited per address and per email. |
+| POST | `/v1/auth/forgot-password`    | none               | Body `{email}`. Always answers 200 with the same body whether or not the email has an account. Emails a reset link if it does. Added 2026-11. |
+| POST | `/v1/auth/reset-password`     | none (link token in body) | Body `{token, new_password}`. Sets the password, signs the user out everywhere and marks the email verified. The link works once. Added 2026-11. |
+| POST | `/v1/auth/verify-email`       | none (link token in body) | Body `{token}`. Marks the email verified. Added 2026-11. |
+| POST | `/v1/auth/resend-verification` | user JWT          | Emails a new verification link and cancels the old one. Answers `already_verified` if there is nothing to do. Added 2026-11. |
+| POST | `/v1/auth/confirm-email-change` | none (link token in body) | Body `{token}`. Switches the account to the new email. Added 2026-11. |
 | POST | `/v1/agent/register-device`  | user JWT           | Registers a device, returns a device token |
 | POST | `/v1/ingest/batch`            | device token       | Accepts an array of `agent.py`'s per-minute buckets |
 | GET  | `/v1/me/stats?range=`         | user JWT           | `today` / `week` / `month` / `all` totals + streak + per-day averages (see 2026-09-07 note) |
@@ -21,14 +38,19 @@ password hashing, and `golang-jwt/jwt/v5` for login tokens.
 | GET  | `/v1/me/day-buckets?since=&until=` | user JWT     | Per-minute activity totals (all apps summed) for an exact `since`/`until` unix-second window -- the caller computes that window as one local calendar day (see `day_buckets.go`'s handler comment for the full contract). Powers the dashboard's intraday timeline. Added 2026-09-01. |
 | GET  | `/v1/me/day-apps?since=&until=` | user JWT       | Same since/until contract as `day-buckets`, grouped by `app_name` instead of by minute -- per-app keystroke/click totals for one exact local day. Added 2026-09-02, see the dated section below. |
 | POST | `/v1/auth/refresh`            | none (refresh token in body) | Rotates a refresh token: revokes it and returns a fresh (access, refresh) pair. Added 2026-09-02, see the dated section below. |
-| GET  | `/v1/me/settings`             | user JWT           | Returns `{username, public_profile, member_since}`. `member_since` was added so the frontend's authenticated Profile tab always has it, regardless of `public_profile` -- see the dated section below. |
-| PATCH | `/v1/me/settings`            | user JWT           | Body `{public_profile: bool}` -- toggles the opt-in public profile page. |
-| GET  | `/v1/leaderboards/keystrokes?window=&scope=` | user JWT | Top 50 by total keystrokes. `window` is `daily` / `weekly` / `alltime`, defaults to `daily`. `scope` is `global` (default) or `friends` (you + your accepted friends only), added 2026-09-11. Users with zero activity in the window are omitted. |
-| GET  | `/v1/leaderboards/streak?scope=` | user JWT       | Top 50 by all-time longest streak (not current streak). `scope` is `global` (default) or `friends`, added 2026-09-11. |
-| GET  | `/v1/users/{username}/public-profile` | none       | No auth required -- the point of a shareable link. 404s identically for a nonexistent username and an existing-but-private one. |
+| GET  | `/v1/me/settings`             | user JWT           | Returns `{username, public_profile, member_since, email, email_verified, pending_email}`. `member_since` was added so the frontend's authenticated Profile tab always has it, regardless of `public_profile` -- see the dated section below. The last three were added 2026-11. |
+| PATCH | `/v1/me/settings`            | user JWT           | Body `{public_profile: bool}` -- toggles the opt-in public profile page. Turning it on needs a verified email (403 `email_not_verified` otherwise). |
+| POST | `/v1/me/change-password`      | user JWT           | Body `{current_password, new_password}`. Signs every session out and returns a fresh token pair for the caller. 403 `wrong_password` if the current password is wrong. Added 2026-11. |
+| POST | `/v1/me/change-email`         | user JWT           | Body `{password, new_email}`. Emails a confirmation link to the new address. The email changes only when that link is opened. Added 2026-11. |
+| POST | `/v1/me/delete-account`       | user JWT           | Body `{password}`. Deletes the account and all of its data. Added 2026-11. |
+| GET  | `/v1/me/devices`              | user JWT           | Lists the computers currently allowed to upload: `[{id, name, platform, last_seen_at}]`. Added 2026-11. |
+| DELETE | `/v1/me/devices/{id}`       | user JWT           | Switches that device's token off. Its uploaded history stays. Added 2026-11. |
+| GET  | `/v1/leaderboards/keystrokes?window=&scope=` | user JWT | Top 50 by total keystrokes. `window` is `daily` / `weekly` / `alltime`, defaults to `daily`. `scope` is `global` (default) or `friends` (you + your accepted friends only), added 2026-09-11. Users with zero activity in the window are omitted. Since 2026-11 the global scope also omits users with an unverified email. |
+| GET  | `/v1/leaderboards/streak?scope=` | user JWT       | Top 50 by all-time longest streak (not current streak). `scope` is `global` (default) or `friends`, added 2026-09-11. Same unverified rule as above. |
+| GET  | `/v1/users/{username}/public-profile` | none       | No auth required -- the point of a shareable link. 404s identically for a nonexistent username, an existing-but-private one, and since 2026-11 one whose email is unverified. |
 | GET  | `/v1/friends`                 | user JWT           | Returns `{friends, incoming_requests, outgoing_requests}` -- see the 2026-09-11 dated section below. |
-| POST | `/v1/friends/request`         | user JWT           | Body `{username}` -- sends a friend request. 409s on self, duplicate, already-friends, or a reverse pending request. |
-| POST | `/v1/friends/{username}/accept` | user JWT         | Accepts an incoming request. |
+| POST | `/v1/friends/request`         | user JWT, verified email | Body `{username}` -- sends a friend request. 409s on self, duplicate, already-friends, or a reverse pending request. 403 `email_not_verified` for an unverified sender since 2026-11. |
+| POST | `/v1/friends/{username}/accept` | user JWT, verified email | Accepts an incoming request. 403 `email_not_verified` for an unverified user since 2026-11. |
 | POST | `/v1/friends/{username}/decline` | user JWT        | Declines an incoming request, or cancels one you sent -- works from either side. |
 | DELETE | `/v1/friends/{username}`    | user JWT           | Removes an existing friendship. |
 
@@ -36,6 +58,388 @@ Two separate token types on purpose: your browser/CLI logs in as a *user*
 (JWT), but each installed agent authenticates ingest calls with its own
 *device token* from `register-device` — so revoking one machine doesn't
 touch your login, and the ingest endpoint never needs your password.
+
+Errors are JSON: `{"error": "a sentence for people"}`. The account
+endpoints added in 2026-11 also send `"code"`, one of `validation`,
+`invalid_credentials`, `wrong_password`, `email_not_verified`,
+`invalid_or_expired_token`, `conflict`, `session_ended` or `rate_limited`.
+A 429 adds `"retry_after_seconds"` and a `Retry-After` header.
+
+## Accounts and sign-in
+
+Added 2026-11. This section describes every way an account is created, used, changed and removed. It also lists what can go wrong and what the person sees when it does.
+
+### What an account is
+
+An account has three things a person chooses.
+
+| Item | Rule | Checked when |
+|---|---|---|
+| Email | Exactly one `@`, no spaces, at most 254 characters. Stored in lowercase. | Signing up, changing email |
+| Username | 3 to 30 characters. Letters, numbers, dot, underscore and hyphen only. | Signing up |
+| Password | 8 to 72 characters. | Signing up, resetting, changing password |
+
+Three notes on these rules.
+
+- Letter case in an email does not matter. `Me@Example.com` and `me@example.com` are the same account.
+- The password is never stored. The database holds a bcrypt hash of it. bcrypt only reads the first 72 bytes of a password, which is why longer ones are refused instead of being cut short without warning.
+- The rules apply to new values only. An account created before these rules existed keeps working even if its username would not pass today.
+
+This README never contains real passwords, keys or tokens. Real values live only in `backend/.env` on your own machine and in the Render dashboard. Neither is committed to git.
+
+### The four kinds of secret
+
+| Secret | Who holds it | Lifetime | What it can do |
+|---|---|---|---|
+| Password | The person | Until they change it | Sign in and approve account changes |
+| Access token (a JSON Web Token, JWT) | The browser | 15 minutes | Call the signed-in parts of the Application Programming Interface (API) |
+| Refresh token | The browser | 30 days, replaced on every use | Get a new access token without typing the password again |
+| Device token | The desktop app on one computer | Until the device is removed | Upload counts for that computer. Nothing else. |
+
+A fifth kind exists only inside emails. It is the single-use token in a verification, reset or email change link. See "Emailed links" below.
+
+### How signing in works
+
+**On the website**
+
+1. The person enters their email and password on `/login`.
+2. The server checks the per-address and per-email attempt limits.
+3. The server looks up the email and compares the password with the stored hash.
+4. If they match the server returns an access token and a refresh token.
+5. The browser stores both and opens the dashboard.
+6. When the access token expires the next request gets a 401. The website then swaps the refresh token for a new pair and repeats the request. The person does not notice.
+7. After 30 days without use the refresh token expires and the person signs in again.
+
+**In the desktop app**
+
+1. The person enters their email and password in the app window.
+2. The app signs in exactly like the website does.
+3. The app then registers the computer and receives a device token.
+4. The app stores the device token and forgets the password. From then on it uploads counts with the device token only.
+
+This is why a password change does not interrupt tracking. The app is not using the password or a browser session.
+
+**Signing in with an unverified email is allowed.** The response carries `email_verified: false` and the features in "Unverified accounts" below stay locked. Sign-in itself is never refused for this reason.
+
+### Scenarios: signing up
+
+| What the person does | What happens | What they see | Status and code |
+|---|---|---|---|
+| Fills the form correctly | Account is created as unverified. They are signed in. A verification link is emailed. | The dashboard with a "Verify your email" banner | 201 |
+| Types an email with no `@` or with spaces | Nothing is created | "Enter a valid email address." | 400 `validation` |
+| Picks a username that is too short, too long or has other characters | Nothing is created | "Username must be 3 to 30 characters: letters, numbers, dot, underscore or hyphen." | 400 `validation` |
+| Picks a password shorter than 8 or longer than 72 characters | Nothing is created | "Password must be 8 to 72 characters." | 400 `validation` |
+| Uses an email or username that is taken | Nothing is created | "That email or username is already in use." | 409 `conflict` |
+| Signs up a sixth time from one network within an hour | Nothing is created | "Too many attempts. Try again in N minutes." | 429 `rate_limited` |
+| Signs up while the email provider is down | The account is still created and signed in. The failure is written to the server log. | The dashboard and banner as normal. "Resend link" sends another. | 201 |
+
+### Scenarios: signing in
+
+| What the person does | What happens | What they see | Status and code |
+|---|---|---|---|
+| Enters the right email and password | Tokens are issued | The dashboard | 200 |
+| Enters a wrong password | The failure is counted against that email | "Wrong email or password." | 401 `invalid_credentials` |
+| Enters an email with no account | The failure is counted against that email | "Wrong email or password." The answer and the time it takes match a wrong password. | 401 `invalid_credentials` |
+| Fails five times for one email within 15 minutes | Further tries for that email are refused until the 15 minutes end. The right password is refused too. | "Too many attempts. Try again in N minutes." | 429 `rate_limited` |
+| Makes more than 20 tries from one network within 15 minutes | Further tries from that network are refused | Same message | 429 `rate_limited` |
+| Leaves a field empty | Nothing is checked | "Enter your email and password." | 400 `validation` |
+| Signs in while the server is asleep | Render's free plan stops an idle server. The first request can take up to about a minute. | The website waits, then shows "Could not reach the server. It may be waking up, so wait a moment and try again." | No response |
+
+A correct sign-in clears the failure count for that email. So does a completed password reset.
+
+### Scenarios: staying signed in
+
+| What happens | Result | What they see | Status and code |
+|---|---|---|---|
+| Access token expires after 15 minutes | The website refreshes it silently | Nothing | 401 then 200 |
+| Refresh token expires after 30 days | Refresh is refused and the browser is signed out | "Your session expired -- please sign in again." | 401 |
+| An old refresh token is used a second time | Refused. This is the sign of a copied token. | Signed out as above | 401 |
+| Password was reset or changed elsewhere | Every access and refresh token issued before that moment is refused | Signed out as above | 401 `session_ended` |
+| Account was deleted | Every token is refused | Signed out as above | 401 `session_ended` |
+
+When the browser is signed out this way the open page stops loading data. The sign-in page appears on the next page change.
+
+### Scenarios: forgot and reset password
+
+| What the person does | What happens | What they see | Status and code |
+|---|---|---|---|
+| Asks for a reset link for an email that has an account | A link is emailed. It works once and lasts 1 hour. | "If that email has a KeyCount account, a reset link is on its way." | 200 |
+| Asks for a reset link for an email with no account | Nothing is sent | The identical message | 200 |
+| Asks more than 3 times for one email within an hour | Refused, in the same way whether or not the email has an account | "Too many attempts. Try again in N minutes." | 429 `rate_limited` |
+| Asks a second time before using the first link | A new link is sent and the first one stops working | Same as the first row | 200 |
+| Opens the link and sets a valid new password | The password changes. Every browser is signed out. Other reset links and any pending change of email are cancelled. The email becomes verified. A notice is emailed. | "Password changed" and a Sign in button | 200 |
+| Types two different passwords on the reset page | Nothing is sent to the server | "The two passwords do not match." | none |
+| Chooses a password outside 8 to 72 characters | The link is not used up | "Password must be 8 to 72 characters." | 400 `validation` |
+| Opens a link that is expired, already used or replaced by a newer one | Nothing changes | "This link is invalid or has expired. Please request a new one." and a button to request one | 400 `invalid_or_expired_token` |
+| Opens `/reset-password` without a link | Nothing is sent | An explanation and a button to request a link | none |
+
+Desktop apps keep working after a reset. Device tokens are deliberately left alone. They can only upload counts, and cancelling them would silently stop tracking on every computer. A person who wants a computer gone removes it under Settings, Devices.
+
+### Scenarios: verifying an email
+
+| What the person does | What happens | What they see | Status and code |
+|---|---|---|---|
+| Opens the link from the verification email | The email is marked verified | "Email verified" | 200 |
+| Opens the same link again | Nothing changes | "This link is invalid or has expired." with a note that nothing more is needed if the email is already verified | 400 `invalid_or_expired_token` |
+| Opens the link after 24 hours | Nothing changes | Same message, with directions to press Resend | 400 `invalid_or_expired_token` |
+| Presses "Resend link" | A new link is sent and older ones stop working | "Sent. Check your inbox and your spam folder. Only the newest link works." | 200 |
+| Presses "Resend link" more than 3 times in an hour | Refused | "Too many attempts. Try again in N minutes." | 429 `rate_limited` |
+| Presses "Resend link" when already verified | Nothing is sent | "Your email is already verified." | 200 |
+
+The link can be opened on any device. It does not need to be the one that signed up.
+
+### Unverified accounts
+
+An unverified account can do everything that only affects the person themselves.
+
+| Can do | Cannot do until verified |
+|---|---|
+| Sign in on the website and in the desktop app | Appear on the global leaderboard |
+| Track, sync and view their own dashboard | Send a friend request |
+| Register and remove devices | Accept a friend request |
+| Change password or email, delete the account | Switch on the public profile |
+
+The locked actions answer 403 with code `email_not_verified` and the sentence "Verify your email to use this." The global leaderboard does not return an error. It leaves the person out, and the website shows a note explaining why. A public profile address for an unverified account answers 404, the same as a profile that does not exist.
+
+Every account that existed before this release counts as verified.
+
+### Scenarios: changing the password
+
+| What the person does | What happens | What they see | Status and code |
+|---|---|---|---|
+| Enters the right current password and a valid new one | The password changes. Every other browser is signed out. This browser gets fresh tokens and stays signed in. Unused reset links and any pending change of email are cancelled. A notice is emailed. | "Password changed. Every other browser was signed out." | 200 |
+| Enters a wrong current password | Nothing changes. They stay signed in. | "That password is not correct." | 403 `wrong_password` |
+| Enters a wrong current password five times within 15 minutes | Further tries are refused for the rest of the 15 minutes | "Too many attempts. Try again in N minutes." | 429 `rate_limited` |
+| Chooses a new password outside 8 to 72 characters | Nothing changes | "Password must be 8 to 72 characters." | 400 `validation` |
+| Types two different new passwords | Nothing is sent | "The two new passwords do not match." | none |
+
+### Scenarios: changing the email
+
+| What the person does | What happens | What they see | Status and code |
+|---|---|---|---|
+| Enters a new email and the right password | A confirmation link goes to the new address. A notice goes to the current address. The email does not change yet. | "We sent a confirmation link to ..." and a "waiting" note in Settings | 200 |
+| Opens the link sent to the new address within 1 hour | The email changes and counts as verified. A notice goes to the old address. | "Email changed" | 200 |
+| Does not open the link | Nothing changes. The link expires after 1 hour. | The old email stays | none |
+| Resets or changes the password before opening the link | The link is cancelled and nothing changes | The old email stays. Opening the link shows the invalid link message. | none |
+| Opens the link | Besides switching the email, every other unused link (reset, verification) is cancelled, because they were sent to the old address | | |
+| Enters a wrong password | Nothing is sent | "That password is not correct." | 403 `wrong_password` |
+| Enters an address that is not a valid email | Nothing is sent | "Enter a valid email address." | 400 `validation` |
+| Enters their current email as the new one | Nothing is sent | "That is already your email." | 400 `validation` |
+| Enters an address another account uses | Nothing is sent | "That email is already in use." | 409 `conflict` |
+| Opens the link after someone else registered that address | Nothing changes | "That email is now used by another account. Your email was not changed." | 409 `conflict` |
+| Opens an expired or used link | Nothing changes | "This link is invalid or has expired. Please request a new one." | 400 `invalid_or_expired_token` |
+
+### Scenarios: deleting the account
+
+| What the person does | What happens | What they see | Status and code |
+|---|---|---|---|
+| Enters the right password and types their username to confirm | The account and everything listed below are deleted. A notice is emailed. | They are signed out and returned to the home page | 200 |
+| Enters a wrong password | Nothing is deleted | "That password is not correct." | 403 `wrong_password` |
+| Types the username wrongly | The delete button stays disabled | Nothing is sent | none |
+
+Deleting an account removes all of this from the server.
+
+| Table | What is removed |
+|---|---|
+| `users` | The account itself with its email, username and password hash |
+| `devices` | Every registered computer. Their device tokens stop working. |
+| `activity_buckets` | Every per-minute count |
+| `daily_rollups` | Every per-day total |
+| `streaks` | The current and longest streak |
+| `refresh_tokens` | Every signed-in session |
+| `friendships` | Every friend and every pending request in both directions |
+| `email_tokens` | Every unused emailed link |
+
+Nothing is kept and it cannot be undone. The email and username become free for a new account.
+
+One thing is not deleted. The desktop app keeps its own data file on each computer and the server cannot reach it. Uninstalling the app or deleting that file removes it.
+
+### Scenarios: devices
+
+| What the person does | What happens | What they see | Status and code |
+|---|---|---|---|
+| Opens Settings, Devices | Active devices are listed with their system and last sync time | The list | 200 |
+| Presses Remove and then "Yes, remove" | That device's token is switched off. What it already uploaded stays. | "Removed NAME. It can no longer upload to your account." | 200 |
+| The removed computer tries to sync | The upload is refused. The app keeps counting locally. | In app version 0.2.2 and later, "This device was removed from your account. Sign in again." | 401 |
+| Signs in again on that computer | It is registered as a new device and uploads what it had queued | It appears in the list again | 201 |
+
+### Emailed links
+
+Verification, reset and email change links all work the same way.
+
+- The link carries a random token of 64 characters.
+- The database stores only a SHA-256 hash of that token. A copy of the database cannot be turned back into working links.
+- Each link works once. Accepting it and marking it used happen in one database statement, so two requests arriving together cannot both succeed.
+- Each link expires. Verification lasts 24 hours. Reset and email change last 1 hour.
+- Asking for a new link of the same kind cancels the older unused ones.
+- Resetting or changing the password cancels every unused reset link and any pending change of email. A change started by someone who knew the old password cannot be finished afterwards.
+- Confirming a new email cancels every other unused link, because they were all sent to the old address.
+- The token sits after the `#` in the address, for example `/reset-password#token=...`. Browsers never send that part to a server, so the token does not end up in a server log.
+- A wrong, expired, used and cancelled link all get the same answer. The server does not say which it was.
+
+### Attempt limits
+
+| Action | Per network address | Per email or account |
+|---|---|---|
+| Sign in | 20 tries in 15 minutes | 5 failures in 15 minutes for one email. A success clears them. |
+| Sign up | 5 in 1 hour | none |
+| Forgot password | 10 in 1 hour | 3 in 1 hour for one email |
+| Resend verification | 10 in 1 hour | 3 in 1 hour for one account |
+| Reset password, verify email, confirm email change | 20 in 15 minutes | none |
+| Wrong current password when changing password or email, or deleting | none | 5 in 15 minutes for one account |
+
+A refused request gets status 429. The response has a `Retry-After` header in seconds, the same number as `retry_after_seconds` in the body, and a sentence such as "Too many attempts. Try again in 12 minutes."
+
+The limits are kept in memory. They reset when the server restarts, which on Render's free plan includes waking from sleep. Uploads from the desktop app have their own older limit of about 20 per minute for each device. See `ratelimit.go`.
+
+**Finding the real network address.** On Render the server never sees the visitor's connection. The address arrives in the `X-Forwarded-For` header as a chain. Each proxy adds the address it received the request from, and nothing removes what the visitor sent to begin with. The left end of the chain can therefore be faked. `TRUSTED_PROXY_HOPS` says how many entries to skip from the right end. The entry just before those is used. `0` ignores the header and uses the connection itself, which is right for local development. On Render the expected value is `1`. That figure comes from a community write-up and not from Render's documentation, so check it once after a deploy with `LOG_CLIENT_IP=1`. Sign in and compare the logged "chosen" address with your own public address. If the chain is shorter than expected the connection's own address is used. IPv6 addresses are grouped by their first 64 bits.
+
+### What stops mistakes and abuse
+
+| Risk | What prevents it |
+|---|---|
+| A copy of the database being used to sign in | Passwords are bcrypt hashes. Refresh tokens and emailed link tokens are stored as SHA-256 hashes. |
+| Guessing a password | The per-email and per-network sign-in limits |
+| Finding out which emails have accounts | Sign in gives the same answer in the same time for an unknown email and a wrong password. Forgot password gives the same answer, limit and timing either way. A private or missing profile both answer 404. |
+| A reset link being used twice or late | Single use, 1 hour lifetime, cancelled by a newer link, by a password change and by an email change |
+| Someone who knew the old password finishing an email change after the owner resets it | A password reset or change cancels pending email changes |
+| A reset leaving a thief signed in | A reset or password change revokes every refresh token and refuses every access token issued before it |
+| A changed email locking the owner out by mistake | The email only changes after the new address opens its link. The old address is told at both steps. |
+| A faked `X-Forwarded-For` header dodging the limits | Only entries added by trusted proxies are read. See above. |
+| The same person registering twice with different letter case | Emails are stored and compared in lowercase. The database refuses any other form. |
+| A long password being silently shortened | Passwords over 72 characters are refused with a clear message |
+| A wrong current password signing the person out | Those answers use 403. The website treats only 401 as a lost session. |
+| A slow or failed email provider breaking a request | Email is sent in the background. A failure is logged with the recipient and subject, never the link. |
+| A deploy with email half configured | With `EMAIL_PROVIDER=brevo` the server refuses to start unless the key and sender are set |
+| A migration running against a database it does not match | The baseline check. See "Migrations". |
+| A deleted account's data lingering | One delete removes every related row through the database's own rules, proven by a test |
+
+### Known limits
+
+These are stated plainly so nothing here is a surprise later.
+
+- Attempt limits live in memory and reset when the server restarts.
+- An access token issued in the very same second as a password reset or change keeps working until it expires, at most 15 minutes later. Tokens carry a time in whole seconds.
+- Changing the email does not sign other browsers out.
+- Emails that fail to send are only visible in the server log. Nobody is alerted.
+- The notice emails do not include a support address because none is configured in the backend.
+- Device tokens are stored in the database as they are, not as hashes. This is unchanged from before.
+- Two usernames that differ only in letter case are still two different usernames.
+- The website does not sign out on the server when "Sign out" is pressed. It forgets its tokens and they expire by themselves.
+
+## Email
+
+Every email goes through one small interface in `email.go`. The provider is chosen by environment variables, so switching needs no code change.
+
+| `EMAIL_PROVIDER` | What it does | Needs |
+|---|---|---|
+| `console` or unset | Prints each email, including its link, to the server log. Nothing is sent. Use this for development. | nothing |
+| `brevo` | Sends through Brevo's web API | `BREVO_API_KEY` and `EMAIL_FROM` |
+
+The emails sent are verification, password reset, confirm new email, password changed, email change requested, email changed and account deleted.
+
+**Without your own domain.** Brevo's free plan sends about 300 emails a day and lets you use a single address you have confirmed as the sender. Because that address is not on a domain you control, Brevo rewrites the visible sender to one of its own addresses, and some mail may land in spam. Sending to real people was not tested from the development workspace.
+
+**Once you own a domain.**
+
+1. In Brevo, add the domain and copy the records it shows.
+2. At your domain registrar, add those records. They are a Brevo code, a DomainKeys Identified Mail (DKIM) record and a Domain-based Message Authentication, Reporting and Conformance (DMARC) record.
+3. In Brevo, add a sender on the domain such as `noreply@yourdomain`.
+4. On Render, change `EMAIL_FROM` to that address.
+
+No code changes. If the website also moves to the domain, change `APP_URL` and `ALLOWED_ORIGINS` on Render too.
+
+## Migrations
+
+Added 2026-11. The schema used to be one block of `CREATE TABLE IF NOT EXISTS` that ran on every start. That can create a table but can never change one. The schema is now a numbered list of files in `migrations/`, applied once each and in order by [goose](https://github.com/pressly/goose). Which ones have run is recorded in the `goose_db_version` table.
+
+| File | What it does |
+|---|---|
+| `00001_baseline.sql` | The schema exactly as the old code created it |
+| `00002_accounts.sql` | Lowercase emails, email verification, session ending, device removal, the `email_tokens` table |
+
+**When they run.** On every server start, before it accepts requests. If a migration fails the server does not start. Each migration runs inside one transaction, so a failure leaves nothing half done.
+
+**An existing database.** A database made by the old code has the tables but no history. On the first start the server compares the live tables with the baseline file. It checks every column with its type, whether it can be empty and its default. It also checks every index and every constraint. If they match, migration 1 is recorded as applied without being run and later migrations then run normally. If anything differs the server changes nothing, prints each difference and stops. The comparison builds the baseline in a scratch schema inside a transaction that is always rolled back.
+
+**Commands.**
+
+```bash
+go run . migrate status     # list migrations and whether each has run
+go run . migrate up         # apply anything pending, then exit
+go run . migrate baseline   # only check an existing database and record the baseline
+```
+
+Each uses `DATABASE_URL`, so it can be pointed at any database from your own machine.
+
+**Adding a migration.**
+
+1. Create `migrations/00003_short_name.sql`. Use the next number.
+2. Put the change under `-- +goose Up` and its reverse under `-- +goose Down`.
+3. Never edit a migration that has already run anywhere. Write a new one instead.
+4. Run the tests. They apply every migration to an empty database and to an old-style one.
+
+**Backing up first.** Do this before the first deploy of this release and before any migration that changes existing data.
+
+1. In the Neon dashboard, create a branch from your main branch. A branch is an instant copy you can return to.
+2. For a second copy on your own machine, run `pg_dump "YOUR_NEON_CONNECTION_STRING" -Fc -f keycount-backup.dump`. Keep the file outside the repository.
+
+**Trying it on a copy first.** If the live database differs from the baseline, or two accounts share an email apart from letter case, the server refuses to start, so the site is down until it is fixed. To find out before deploying, run `migrate up` against a Neon branch made from main, as described under "Third-party setup".
+
+**Going back.** There is no command to undo a migration. The `Down` sections document the reverse of each change and are not wired to a command. To go back, restore the Neon branch or the dump made before the deploy, then redeploy the previous version.
+
+## Environment variables
+
+| Variable | Required | Default | Meaning |
+|---|---|---|---|
+| `DATABASE_URL` | yes in production | local `keycount` database | Postgres connection string |
+| `JWT_SECRET` | yes | none | Long random string that signs access tokens |
+| `ADDR` | no | `:8080` | Address the server listens on |
+| `ALLOWED_ORIGINS` | yes in production | `http://localhost:5173` | Website addresses allowed to call the API from a browser, separated by commas |
+| `APP_URL` | yes in production | `http://localhost:5173` | Public address of the website. Emailed links point here. |
+| `EMAIL_PROVIDER` | no | `console` | `console` or `brevo` |
+| `BREVO_API_KEY` | with `brevo` | none | Brevo API key. Secret. |
+| `EMAIL_FROM` | with `brevo` | none | Sender address confirmed in Brevo |
+| `EMAIL_FROM_NAME` | no | `KeyCount` | Sender display name |
+| `TRUSTED_PROXY_HOPS` | no | `0` | See "Attempt limits". `1` on Render. |
+| `LOG_CLIENT_IP` | no | off | Set to `1` to log how the network address was chosen. For a one-time check only. |
+| `TEST_DATABASE_URL` | tests only | none | A database whose name ends in `_test`. The tests erase it. |
+
+## Third-party setup
+
+Steps on other websites for this release. Menu names may differ slightly from what is written here.
+
+**Brevo, any time before the deploy**
+
+1. Create a free account.
+2. Add a sender with your own email address and confirm it from the email Brevo sends.
+3. Create an API key. Brevo may first ask you to complete your profile or activate transactional email.
+4. Keep the key private. It goes only into Render and your local `backend/.env`.
+
+**Before the deploy**
+
+1. Neon. Create a backup branch as described under "Migrations" and leave it untouched.
+2. Neon. Create a second branch from main for a dry run, for example `migration-test`, and copy its connection string.
+3. Your machine, in `backend/`. Run `DATABASE_URL="MIGRATION_TEST_CONNECTION_STRING" go run . migrate up`. This runs the real migrations against the copy. It should print that the database matches the baseline and that migration 2 was applied. If it prints differences or an error instead, stop and do not deploy: the live server would refuse to start in the same way. Then delete the `migration-test` branch.
+4. Render, in the Environment tab of the backend service. Add `APP_URL`, `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `TRUSTED_PROXY_HOPS=1` and, for the first check only, `LOG_CLIENT_IP=1`. Confirm `ALLOWED_ORIGINS` still lists the website address.
+
+**The deploy**
+
+1. Commit and push. Render and Vercel redeploy from the push.
+2. In the Render logs, find the line that says the existing database matches the baseline and the line that says migration 2 was applied.
+3. Sign in once. Find the `client-ip check` line and confirm the chosen address is your own public address. Then remove `LOG_CLIENT_IP`.
+4. Vercel needs no new settings. Confirm its deploy finished.
+5. On the live site, sign up with a test email, verify it, reset the password, change the email, remove a device and delete the test account. Check the spam folder.
+
+## Tests
+
+```bash
+createdb keycount_test
+TEST_DATABASE_URL="postgres://keycount:keycount@localhost:5432/keycount_test?sslmode=disable" go test ./...
+```
+
+Tests that need a database are skipped when `TEST_DATABASE_URL` is not set. They erase the database they are given, so they refuse to run unless its name ends in `_test`. They cover link expiry and reuse, the attempt limits, the session ending rules, the unverified account rules, account deletion and the migrations including the baseline check.
+
 
 ## CORS
 
@@ -53,16 +457,23 @@ cache doesn't serve one origin's preflight response to another) --
 same pattern `agent.py`'s own local CORS handling already used. `OPTIONS`
 preflight still gets a 204.
 
+Fixed 2026-11: the allowed methods list was `GET, POST, PATCH, OPTIONS`.
+`DELETE` was missing even though "remove friend" has always used it, so a
+browser on another origin (the Vercel site calling the Render API) would
+refuse to send that request. `DELETE` is now listed, and `Retry-After` is
+exposed so the website can read it on a 429. This was found by reading
+the code and was not confirmed against the live site.
+
 ## Database schema
 
-Everything below is created automatically the first time you run the
-server (`RunMigrations` in `db.go` runs `CREATE TABLE IF NOT EXISTS` for
-each of these on startup) -- there's no separate migration step. This is
-based on section 4.4 of the system design doc, trimmed to what auth +
-ingest + stats actually need. A `friendships` table was added
-2026-09-11 -- see the dated section below.
+Everything below is created by the versioned migrations in `migrations/`,
+which run automatically on startup (see [Migrations](#migrations)). Until
+2026-11 this was a single `CREATE TABLE IF NOT EXISTS` block in `db.go`.
+The schema is based on section 4.4 of the system design doc, trimmed to
+what auth + ingest + stats actually need. A `friendships` table was added
+2026-09-11 and an `email_tokens` table in 2026-11.
 
-Five tables:
+Eight tables, plus `goose_db_version` which records which migrations ran:
 
 ### `users`
 One row per account.
@@ -70,11 +481,13 @@ One row per account.
 | column | type | meaning |
 |---|---|---|
 | `id` | integer, auto-incrementing | primary key, referenced by every other table |
-| `email` | text, unique | login identifier |
+| `email` | text, unique | login identifier, always stored in lowercase since 2026-11 (the database refuses anything else) |
 | `username` | text, unique | display name |
 | `password_hash` | text | your password, never stored in plain text -- run through `bcrypt` before saving |
 | `created_at` | timestamp | when you signed up |
-| `public_profile` | boolean | reserved for Phase 4's opt-in public profile pages; unused for now |
+| `public_profile` | boolean | whether the opt-in public profile page is on |
+| `email_verified_at` | timestamp, nullable | when the email was verified. Empty means not verified. Accounts that existed before 2026-11 were filled in with their sign-up time. |
+| `sessions_valid_after` | timestamp | access tokens issued before this moment are refused. Moved forward by a password reset or change. |
 
 ### `devices`
 One row per machine you've registered with `agent.py --register`.
@@ -87,6 +500,7 @@ One row per machine you've registered with `agent.py --register`.
 | `platform` | text | e.g. `darwin` |
 | `device_token` | text, unique | the secret `agent.py` uses to authenticate ingest calls -- separate from your login password on purpose, so a leaked device token can't log in as you |
 | `last_seen_at` | timestamp | updated every time this device successfully calls `/v1/ingest/batch` |
+| `revoked_at` | timestamp, nullable | set when the user removes the device in Settings. A revoked device's token is refused. Its row and history stay. Added 2026-11. |
 
 ### `activity_buckets`
 The raw data -- one row per minute of activity per app, per device. This is
@@ -156,7 +570,22 @@ below) -- one row per issued refresh token.
 | `token_hash` | text, unique | SHA-256 of the raw refresh token -- never the raw value itself, same reasoning as `password_hash`/`device_token` |
 | `created_at` | timestamp | when this token was issued |
 | `expires_at` | timestamp | 30 days after issuance |
-| `revoked_at` | timestamp, nullable | set the moment this token is used (rotation) or could be set by a future explicit "sign out other devices" endpoint -- not built yet |
+| `revoked_at` | timestamp, nullable | set the moment this token is used (rotation), and since 2026-11 for every token of a user when their password is reset or changed |
+
+### `email_tokens`
+Added 2026-11. One row per emailed link: verify email, reset password or
+confirm a change of email. See "Emailed links" above for the rules.
+
+| column | type | meaning |
+|---|---|---|
+| `id` | bigint, auto-incrementing | primary key |
+| `user_id` | integer | whose link this is |
+| `purpose` | text | `verify_email`, `reset_password` or `change_email` |
+| `token_hash` | text, unique | SHA-256 of the token in the link, never the token itself |
+| `new_email` | text, nullable | only for `change_email`: the address being switched to |
+| `created_at` | timestamp | when the link was made |
+| `expires_at` | timestamp | 24 hours later for verification, 1 hour for the other two |
+| `used_at` | timestamp, nullable | set when the link is accepted, or when a newer link of the same kind replaces it |
 
 ### `friendships`
 Added 2026-09-11. One row per friend pair, not two -- see the dated
@@ -352,18 +781,23 @@ go mod tidy   # first time only, downloads dependencies
 go run .
 ```
 
-Tables are created automatically on startup (`CREATE TABLE IF NOT
-EXISTS`, see `db.go`) — no separate migration step needed for this MVP.
+Tables are created and updated automatically on startup by the
+migrations in `migrations/` (see [Migrations](#migrations)).
 
-You should see:
+You should see lines like:
 ```
-KeyCount backend listening on :8080
+migrations: database is at version 2
+email: EMAIL_PROVIDER is console, so emails are printed to this log and NOT sent. Set EMAIL_PROVIDER=brevo for real sending.
+KeyCount backend listening on :8080 (...)
 ```
+
+With the console provider, the verification and reset links appear in
+this log, ready to copy into a browser.
 
 ## 4. Try it
 
 ```bash
-# sign up, capture the token
+# sign up, capture the token (username needs at least 3 characters)
 curl -s -X POST localhost:8080/v1/auth/signup -H "Content-Type: application/json" \
   -d '{"email":"you@example.com","username":"you","password":"a-real-password"}'
 
@@ -398,9 +832,13 @@ during development, not just compiled.
   in-memory per process -- fine for a single instance, but would
   under/over-count across a load-balanced deployment. Nothing in this repo
   runs more than one instance yet.
-- **Device token revocation / refresh.** Only the user-facing access/refresh
+- **Device token rotation / expiry.** Only the user-facing access/refresh
   token pair rotates (2026-09-02). Device tokens from `register-device` are
-  still a single long-lived opaque token with no rotation or expiry.
+  still a single long-lived opaque token with no rotation or expiry. Since
+  2026-11 a user can switch one off by removing the device in Settings.
+- **Multi-instance attempt limits.** The account limits (`authlimit.go`)
+  are in memory too, with the same single-instance caveat as the ingest
+  limiter above.
 
 ### 2026-09-07: per-day averages on `/v1/me/stats`
 

@@ -82,6 +82,16 @@ func friendsScopeClause(startAt int) string {
 	)
 }
 
+// verifiedOnGlobalClause keeps users with an unverified email off the
+// GLOBAL boards (2026-11): a new account has to prove its email before it
+// shows up in front of everyone. It does not apply to scope=friends,
+// where the only unverified person who can appear is the viewer looking
+// at their own row. scopeParam is the placeholder number of the scope
+// argument the query already passes for friendsScopeClause.
+func verifiedOnGlobalClause(scopeParam int) string {
+	return fmt.Sprintf(`($%d <> 'global' OR u.email_verified_at IS NOT NULL)`, scopeParam)
+}
+
 // handleLeaderboardKeystrokes serves
 // GET /v1/leaderboards/keystrokes?window=daily|weekly|alltime -- ranked by
 // total keystrokes summed from daily_rollups over the window, top 50,
@@ -105,7 +115,7 @@ func (s *Server) handleLeaderboardKeystrokes(w http.ResponseWriter, r *http.Requ
 		`SELECT u.username, u.public_profile, COALESCE(SUM(dr.total_keystrokes), 0) AS total
 		 FROM users u
 		 JOIN daily_rollups dr ON dr.user_id = u.id AND dr.date >= $1
-		 WHERE `+friendsScopeClause(3)+`
+		 WHERE `+friendsScopeClause(3)+` AND `+verifiedOnGlobalClause(3)+`
 		 GROUP BY u.id, u.username, u.public_profile
 		 HAVING COALESCE(SUM(dr.total_keystrokes), 0) > 0
 		 ORDER BY total DESC
@@ -155,7 +165,7 @@ func (s *Server) handleLeaderboardStreak(w http.ResponseWriter, r *http.Request)
 	rows, err := s.DB.QueryContext(r.Context(),
 		`SELECT u.username, u.public_profile, st.longest_streak
 		 FROM streaks st JOIN users u ON u.id = st.user_id
-		 WHERE st.longest_streak > 0 AND `+friendsScopeClause(2)+`
+		 WHERE st.longest_streak > 0 AND `+friendsScopeClause(2)+` AND `+verifiedOnGlobalClause(2)+`
 		 ORDER BY st.longest_streak DESC
 		 LIMIT $1`,
 		leaderboardLimit, scope, userID,

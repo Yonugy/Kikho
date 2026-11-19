@@ -4,9 +4,15 @@ import Dashboard from "./components/Dashboard";
 import RequireAuth from "./components/RequireAuth";
 import LoginRoute from "./components/LoginRoute";
 import PublicProfilePage from "./components/PublicProfilePage";
+import ForgotPasswordPage from "./components/ForgotPasswordPage";
+import ResetPasswordPage from "./components/ResetPasswordPage";
+import VerifyEmailPage from "./components/VerifyEmailPage";
+import ConfirmEmailChangePage from "./components/ConfirmEmailChangePage";
 import LandingPage from "./components/LandingPage";
 import FeaturesPage from "./components/FeaturesPage";
 import DownloadPage from "./components/DownloadPage";
+import HelpCenterPage from "./components/help/HelpCenterPage";
+import HelpArticlePage from "./components/help/HelpArticlePage";
 import GlobalClickSound from "./components/GlobalClickSound";
 
 // Routing phase 2 (2026-09-13): "/" is now the real landing page, not
@@ -35,7 +41,17 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/features" element={<FeaturesPage />} />
         <Route path="/download" element={<DownloadPage />} />
+        {/* Help Center (2026-11). Articles live in content/help/articles. */}
+        <Route path="/help" element={<HelpCenterPage />} />
+        <Route path="/help/:slug" element={<HelpArticlePage />} />
         <Route path="/login" element={<LoginRoute />} />
+        {/* Account pages (2026-11). All four work with nobody signed in:
+            the last three are opened from an emailed link, often on a
+            different device from the one that is signed in. */}
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/confirm-email-change" element={<ConfirmEmailChangePage />} />
         <Route path="/u/:username" element={<PublicProfileRoute />} />
         <Route
           path="/app"

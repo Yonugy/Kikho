@@ -267,3 +267,27 @@ python3 agent.py --sync-now   # push right now without waiting
 
 `key_counts` (the per-key breakdown) is never part of what gets synced —
 see the "Per-key stats" section above.
+
+## Accounts
+
+Added 2026-11. Accounts now have email verification, forgot and reset
+password, change password, change email, delete account, a list of
+signed-in devices, and limits on repeated attempts.
+
+| What you want to know | Where it is |
+|---|---|
+| The rules for email, username and password | `backend/README.md`, "What an account is" |
+| How signing in works on the website and in the desktop app | `backend/README.md`, "How signing in works" |
+| Every success and failure case and what the person sees | `backend/README.md`, the "Scenarios" tables |
+| What an unverified account can and cannot do | `backend/README.md`, "Unverified accounts" |
+| What deleting an account removes | `backend/README.md`, "Scenarios: deleting the account" |
+| How emails are sent and what changes once you own a domain | `backend/README.md`, "Email" |
+| How the database schema is changed safely | `backend/README.md`, "Migrations" |
+| The steps on Neon, Render, Vercel and Brevo | `backend/README.md`, "Third-party setup" |
+
+Running locally needs nothing new. With no email settings the backend
+prints each email, including its link, to its own terminal. Copy the link
+from there into your browser to verify an email or reset a password.
+
+New backend settings are listed in `backend/.env.example`. Real keys go in
+your own `backend/.env` and in Render. They are never committed.

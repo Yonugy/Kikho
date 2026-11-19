@@ -1360,6 +1360,89 @@ with no double-count, and the same "confirming click on enable" behavior
 holds on the landing page too, using its own ordinary click tune rather
 than the dashboard one. All nine other suites still pass unchanged.
 
+## 2026-11: account pages
+
+Pairs with the backend's account features. `../backend/README.md`,
+"Accounts and sign-in", has every scenario and what the person sees.
+
+New pages, all reachable with nobody signed in:
+
+| Route | File | What it does |
+|---|---|---|
+| `/forgot-password` | `ForgotPasswordPage.tsx` | Asks for an email and always ends on the same "check your email" message |
+| `/reset-password#token=...` | `ResetPasswordPage.tsx` | Sets a new password from an emailed link |
+| `/verify-email#token=...` | `VerifyEmailPage.tsx` | Verifies the email as soon as the link is opened |
+| `/confirm-email-change#token=...` | `ConfirmEmailChangePage.tsx` | Switches the account to a new email |
+
+They share `AuthCard.tsx` (the same centered card as the sign-in page),
+`authStyles.ts` and `useLinkAction.ts`. The link token sits after `#` so
+it is never sent to a server. `useLinkAction` sends it exactly once,
+which matters because the links are single use and React's StrictMode
+runs effects twice in development.
+
+Changes to existing screens:
+
+- `Login.tsx` has a "Forgot password?" link, shows plain sentences for a
+  wrong password, a taken email and too many attempts, and tells the
+  browser the username and password length rules.
+- `Dashboard.tsx` shows `VerifyEmailBanner.tsx` while the email is not
+  verified, with a "Resend link" button.
+- `SettingsView.tsx` renders `AccountSettings.tsx` under the public
+  profile card: Email (status, resend, change), Password, Devices (list
+  and remove) and Delete account (password, then typing the username).
+- `FriendsView.tsx` now shows why accepting a request failed. It used to
+  fail silently.
+- `LeaderboardsView.tsx` tells an unverified user why they are missing
+  from the global board.
+
+`api.ts`: `ApiError` gained `code` and `retryAfterSeconds`, and
+`errorMessage()` picks the sentence to show. Only a 401 ends the session.
+A wrong current password is a 403 and a limit is a 429, so neither signs
+the person out. `changePassword()` stores the fresh tokens the backend
+returns, which is what keeps this browser signed in while every other
+one is signed out.
+
+Checked with `tsc -b`, `oxlint` and a production build. The pages were
+also opened in a browser against a stand-in for the backend. They have
+not been run against the live backend or a real inbox.
+
+## 2026-11: Help Center and a fuller download page
+
+**Help Center.** `/help` lists every article by category with a search
+box that filters as you type. `/help/<slug>` shows one article with
+related links. Both pages end with a "Still stuck? Contact me" box.
+Help is linked from `PublicNav.tsx` and `PublicFooter.tsx`.
+
+**Adding an article.** Copy any file in `src/content/help/articles/`,
+change `slug` (it becomes the URL and must match the file name),
+`title`, `category`, `summary` and the `blocks`, and save. Nothing else
+needs changing: `src/content/help/index.ts` picks up every file in that
+folder. The block types are in `src/content/help/types.ts`. Text can use
+`**bold**`, `` `code` `` and `[label](/path)` links.
+
+**Settings.** `src/content/siteConfig.ts` holds the support email and the
+category list. The email is a placeholder (`support@chamoisly.com`) until
+the domain and a mailbox exist.
+
+**Download page.** Under the two download cards there is now a setup
+guide of sections that open on click: system requirements, install on
+Windows, install on macOS, first launch, finding the icon, signing in,
+checking it counts, and verifying the download. Most sections reuse the
+help articles (`src/content/downloadGuide.ts`), so the two never
+disagree. "Verify your download" shows each installer's file name, size
+and SHA-256 checksum from the same GitHub request that finds the
+download links. GitHub adds a checksum to every release file by itself.
+The page still asks GitHub for the latest release and still shows a
+disabled "Unavailable" button when it cannot find an installer.
+
+Note: GitHub's "latest release" skips pre-releases, and the release
+workflow publishes as a pre-release. Untick "pre-release" on GitHub after
+testing, otherwise the download page keeps offering the previous version.
+
+The sections are native `<details>` elements, so they need no animation
+and work with the keyboard. The nav now wraps on narrow screens instead
+of overflowing.
+
 ## Next
 
 The site itself still isn't hosted anywhere public -- that's the main

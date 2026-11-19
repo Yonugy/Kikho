@@ -32,12 +32,29 @@ export function clearSession() {
   localStorage.removeItem(USERNAME_KEY);
 }
 
+// `code` and `retryAfterSeconds` were added 2026-11 with the account
+// features: the backend now sends a machine-readable code next to the
+// sentence (e.g. "rate_limited", "wrong_password", "email_not_verified",
+// "invalid_or_expired_token"), and for a 429 how long to wait. Pages use
+// the code to decide what to show; the sentence in `message` is already
+// written for people and can be shown as it is.
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  code?: string;
+  retryAfterSeconds?: number;
+  constructor(status: number, message: string, code?: string, retryAfterSeconds?: number) {
     super(message);
     this.status = status;
+    this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+// One place for "what do I show when a call failed": the backend's own
+// sentence when there is one, otherwise a plain fallback (the request
+// never got an answer, e.g. offline or the backend is still waking up).
+export function errorMessage(err: unknown, fallback = "Could not reach the server. Check your connection and try again."): string {
+  return err instanceof ApiError ? err.message : fallback;
 }
 
 // Added 2026-09-02 (the multi-user/leaderboards phase): the backend now
@@ -108,14 +125,24 @@ async function request<T>(path: string, options: RequestInit = {}, isRetryAfterR
 
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
+    let code: string | undefined;
+    let retryAfterSeconds: number | undefined;
     try {
       const body = await res.json();
       if (body?.error) message = body.error;
+      if (typeof body?.code === "string") code = body.code;
+      if (typeof body?.retry_after_seconds === "number") retryAfterSeconds = body.retry_after_seconds;
     } catch {
       // response wasn't JSON, keep the generic message
     }
+    if (retryAfterSeconds === undefined) {
+      const header = Number(res.headers.get("Retry-After"));
+      if (Number.isFinite(header) && header > 0) retryAfterSeconds = header;
+    }
+    // Only a 401 ends the session. A 403 (wrong current password, email
+    // not verified) and a 429 leave the user signed in.
     if (res.status === 401) clearSession();
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, code, retryAfterSeconds);
   }
 
   if (res.status === 204) return undefined as T;
@@ -129,6 +156,9 @@ export interface AuthResponse {
   refresh_token: string;
   user_id: number;
   username: string;
+  // Added 2026-11. false means signed in, but leaderboards, friends and
+  // the public profile stay locked until the emailed link is opened.
+  email_verified?: boolean;
 }
 
 export interface Stats {
@@ -206,6 +236,21 @@ export interface Settings {
   // /v1/me/settings was already the endpoint returning your own account-
   // identity fields, so it grew this rather than a new one-off endpoint.
   member_since: string; // YYYY-MM-DD
+  // Added 2026-11 for the Account section of Settings and the "verify
+  // your email" banner. pending_email is the address a not-yet-confirmed
+  // change of email is waiting on, or null.
+  email: string;
+  email_verified: boolean;
+  pending_email: string | null;
+}
+
+// One computer registered to upload counts (the desktop app), as listed
+// in Settings. last_seen_at is an ISO timestamp, or null if it never synced.
+export interface Device {
+  id: number;
+  name: string;
+  platform: string;
+  last_seen_at: string | null;
 }
 
 export interface PublicProfile {
@@ -354,4 +399,79 @@ export function removeFriend(username: string) {
   return request<{ status: string }>(`/v1/friends/${encodeURIComponent(username)}`, {
     method: "DELETE",
   });
+}
+
+// --- account features (2026-11) --------------------------------------------
+// See backend/README.md, "Accounts and sign-in", for what each one does
+// and every way it can fail.
+
+// Always resolves the same way whether or not the email has an account --
+// the backend deliberately does not say which.
+export function forgotPassword(email: string) {
+  return request<{ status: string; message: string }>("/v1/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function resetPassword(token: string, newPassword: string) {
+  return request<{ status: string }>("/v1/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+}
+
+export function verifyEmail(token: string) {
+  return request<{ status: string }>("/v1/auth/verify-email", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
+
+// status is "sent", or "already_verified" if there was nothing to do.
+export function resendVerification() {
+  return request<{ status: string }>("/v1/auth/resend-verification", { method: "POST" });
+}
+
+export function confirmEmailChange(token: string) {
+  return request<{ status: string; email: string }>("/v1/auth/confirm-email-change", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
+
+// Changing the password signs every browser out, this one included. The
+// response carries a fresh token pair for this browser, saved here so the
+// user stays signed in on the device they made the change from.
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const resp = await request<AuthResponse>("/v1/me/change-password", {
+    method: "POST",
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
+  setSession(resp.token, resp.refresh_token, resp.username);
+  return resp;
+}
+
+// Sends a confirmation link to the new address. The email only changes
+// once that link is opened.
+export function changeEmail(password: string, newEmail: string) {
+  return request<{ status: string; pending_email: string }>("/v1/me/change-email", {
+    method: "POST",
+    body: JSON.stringify({ password, new_email: newEmail }),
+  });
+}
+
+export function deleteAccount(password: string) {
+  return request<{ status: string }>("/v1/me/delete-account", {
+    method: "POST",
+    body: JSON.stringify({ password }),
+  });
+}
+
+export function fetchDevices() {
+  return request<Device[]>("/v1/me/devices");
+}
+
+export function removeDevice(id: number) {
+  return request<{ status: string }>(`/v1/me/devices/${id}`, { method: "DELETE" });
 }

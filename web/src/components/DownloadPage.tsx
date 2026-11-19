@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import PublicNav from "./PublicNav";
 import PublicFooter from "./PublicFooter";
+import HelpBlocks from "./help/HelpBlocks";
+import { downloadGuide } from "../content/downloadGuide";
 import { playPressSound, playReleaseSound, playCtaHoverSound } from "../lib/clickSound";
 
 type OS = "mac" | "windows";
@@ -32,8 +35,11 @@ const ASSET_PATTERN: Record<OS, RegExp> = {
   windows: /^KeyCount_v.+\.exe$/,
 };
 
-type Asset = { name: string; url: string };
-type ReleaseAsset = { name: string; browser_download_url: string };
+// size and digest (added 2026-11) feed the "Verify your download"
+// section. GitHub has sent a "sha256:<hex>" digest for every release asset
+// since June 2025, so no checksum file needs to be published by hand.
+type Asset = { name: string; url: string; size?: number; digest?: string };
+type ReleaseAsset = { name: string; browser_download_url: string; size?: number; digest?: string | null };
 
 // Windows first, macOS second.
 const OS_ORDER: OS[] = ["windows", "mac"];
@@ -54,8 +60,8 @@ const OS_INFO: Record<OS, { title: string; subtitle: string; installer: string; 
     installer: "macOS installer",
     steps: [
       "Open the .dmg and drag KeyCount into Applications.",
-      "First time: right-click the app and choose Open.",
-      "Turn on Input Monitoring for KeyCount in Privacy & Security, then reopen the app.",
+      "If macOS will not open it, see Install on macOS below.",
+      "Allow Input Monitoring for KeyCount, then click Restart KeyCount in its window.",
     ],
   },
 };
@@ -72,7 +78,9 @@ export default function DownloadPage() {
         const found: Partial<Record<OS, Asset>> = {};
         for (const key of OS_ORDER) {
           const a = (release.assets ?? []).find((x) => ASSET_PATTERN[key].test(x.name));
-          if (a) found[key] = { name: a.name, url: a.browser_download_url };
+          if (a) {
+            found[key] = { name: a.name, url: a.browser_download_url, size: a.size, digest: a.digest ?? undefined };
+          }
         }
         setAssets(found);
       })
@@ -109,6 +117,29 @@ export default function DownloadPage() {
         <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 32px", lineHeight: 1.5 }}>
           The installers are not code-signed yet, so your system may warn
           before opening them.
+        </p>
+
+        {/* Step-by-step guide (2026-11). Each section opens on click so
+            the page stays short. Most of the text comes from the Help
+            Center articles, see content/downloadGuide.ts. */}
+        <h2 style={{ fontSize: 20, margin: "0 0 12px", color: "var(--text-primary)" }}>Setup guide</h2>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 28 }}>
+          {downloadGuide().map((section) => (
+            <GuideDetails key={section.id} id={section.id} title={section.title}>
+              <HelpBlocks blocks={section.blocks} />
+            </GuideDetails>
+          ))}
+          <GuideDetails id="verify" title="Verify your download">
+            <VerifyDownload assets={assets} loaded={loaded} />
+          </GuideDetails>
+        </div>
+
+        <p style={{ fontSize: 14, color: "var(--text-secondary)", margin: 0, lineHeight: 1.6 }}>
+          Something not working?{" "}
+          <Link to="/help" data-click-sound style={{ color: "var(--accent)" }}>
+            Visit the Help Center
+          </Link>
+          .
         </p>
 
         {/* Hidden for now: build-from-source steps.
@@ -263,6 +294,95 @@ function DownloadCard({ os, asset, loaded }: { os: OS; asset?: Asset; loaded: bo
           <li key={step}>{step}</li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+// One open-on-click section of the setup guide. A native <details>, so it
+// works with the keyboard and screen readers and has no animation to
+// switch off for reduced motion.
+function GuideDetails({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <details
+      id={id}
+      style={{
+        background: "var(--surface-1)",
+        border: "1px solid var(--border)",
+        borderRadius: 10,
+        padding: "0 18px",
+      }}
+    >
+      <summary
+        data-click-sound
+        style={{
+          padding: "14px 0",
+          fontSize: 15,
+          fontWeight: 600,
+          color: "var(--text-primary)",
+          cursor: "pointer",
+        }}
+      >
+        {title}
+      </summary>
+      <div style={{ padding: "0 0 18px" }}>{children}</div>
+    </details>
+  );
+}
+
+function formatSize(bytes?: number): string {
+  if (!bytes) return "";
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+// File names, sizes and SHA-256 checksums of the latest installers, from
+// the same GitHub request that finds the download links.
+function VerifyDownload({ assets, loaded }: { assets: Partial<Record<OS, Asset>>; loaded: boolean }) {
+  const win = assets.windows;
+  const mac = assets.mac;
+  const text: React.CSSProperties = { margin: 0, fontSize: 15, lineHeight: 1.65, color: "var(--text-secondary)" };
+
+  if (!loaded) return <p style={text}>Checking the latest release...</p>;
+  if (!win && !mac) {
+    return <p style={text}>The latest release could not be loaded, so there is nothing to compare against right now.</p>;
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <p style={text}>
+        A checksum is a fingerprint of a file. If the one you calculate matches the one below, your file is exactly
+        the one that was published and was not changed or damaged on the way.
+      </p>
+      {OS_ORDER.map((key) => {
+        const a = assets[key];
+        if (!a) return null;
+        const sha = a.digest?.startsWith("sha256:") ? a.digest.slice(7) : undefined;
+        return (
+          <div key={key} style={{ border: "1px solid var(--border)", borderRadius: 8, padding: "12px 14px" }}>
+            <div style={{ fontSize: 14, color: "var(--text-primary)", fontWeight: 600 }}>{OS_INFO[key].title}</div>
+            <div style={{ fontSize: 14, color: "var(--text-secondary)", marginTop: 4, overflowWrap: "anywhere" }}>
+              File: <code>{a.name}</code>
+              {a.size ? ` (${formatSize(a.size)})` : ""}
+            </div>
+            <div style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 4, overflowWrap: "anywhere" }}>
+              SHA-256: {sha ? <code>{sha}</code> : "not published for this file"}
+            </div>
+          </div>
+        );
+      })}
+      <HelpBlocks
+        blocks={[
+          { type: "h", text: "Check it on Windows" },
+          { type: "p", text: "Open **PowerShell** from the Start menu and run this, with your file's name:" },
+          { type: "code", text: `Get-FileHash "$env:USERPROFILE\\Downloads\\${win?.name ?? "KeyCount_vX.Y.Z.exe"}" -Algorithm SHA256` },
+          { type: "h", text: "Check it on macOS" },
+          { type: "p", text: "Open **Terminal** from Applications > Utilities and run this, with your file's name:" },
+          { type: "code", text: `shasum -a 256 ~/Downloads/${mac?.name ?? "KeyCount_vX.Y.Z.dmg"}` },
+          {
+            type: "p",
+            text: "Compare the long code it prints with the SHA-256 above. Capital letters do not matter. If they differ, delete the file and download it again from this page.",
+          },
+        ]}
+      />
     </div>
   );
 }

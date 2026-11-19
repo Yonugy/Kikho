@@ -1,5 +1,20 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { login, signup, ApiError } from "../api";
+
+// Turns a failed sign in / sign up into one plain sentence (2026-11).
+// The backend sends a `code` with each error; a few of its sentences are
+// terse because the desktop agent shows them too, so they are reworded
+// here. Anything else (form problems, "too many attempts, try again in N
+// minutes") is already written for people and shown as it is.
+function authErrorText(err: unknown): string {
+  if (!(err instanceof ApiError)) {
+    return "Could not reach the server. It may be waking up, so wait a moment and try again.";
+  }
+  if (err.code === "invalid_credentials") return "Wrong email or password.";
+  if (err.code === "conflict") return "That email or username is already in use.";
+  return err.message;
+}
 
 interface LoginProps {
   onAuthed: (token: string, refreshToken: string, username: string) => void;
@@ -24,7 +39,7 @@ export default function Login({ onAuthed }: LoginProps) {
           : await signup(email, username, password);
       onAuthed(resp.token, resp.refresh_token, resp.username);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reach the backend.");
+      setError(authErrorText(err));
     } finally {
       setLoading(false);
     }
@@ -75,6 +90,10 @@ export default function Login({ onAuthed }: LoginProps) {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             required
+            minLength={3}
+            maxLength={30}
+            pattern="[A-Za-z0-9._\-]+"
+            title="3 to 30 characters: letters, numbers, dot, underscore or hyphen"
             style={inputStyle}
           />
         )}
@@ -86,8 +105,15 @@ export default function Login({ onAuthed }: LoginProps) {
           onChange={(e) => setPassword(e.target.value)}
           required
           minLength={8}
+          maxLength={72}
           style={inputStyle}
         />
+
+        {mode === "signup" && (
+          <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.5 }}>
+            Password: 8 to 72 characters. We'll email you a link to verify your address.
+          </div>
+        )}
 
         {error && (
           <div style={{ color: "#e34948", fontSize: 13 }}>{error}</div>
@@ -116,6 +142,16 @@ export default function Login({ onAuthed }: LoginProps) {
             ? "Need an account? Sign up"
             : "Already have an account? Sign in"}
         </button>
+
+        {mode === "login" && (
+          <Link
+            to="/forgot-password"
+            data-click-sound
+            style={{ color: "var(--text-muted)", fontSize: 13, textDecoration: "none", textAlign: "center" }}
+          >
+            Forgot password?
+          </Link>
+        )}
       </form>
     </div>
   );

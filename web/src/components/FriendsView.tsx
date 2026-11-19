@@ -53,9 +53,19 @@ export default function FriendsView() {
     },
   });
 
+  // Accepting can be refused since 2026-11 (403 while your email is not
+  // verified), and before this it failed silently, so its error is shown
+  // above the request list with the backend's own sentence.
+  const [acceptError, setAcceptError] = useState<string | null>(null);
   const acceptMutation = useMutation({
     mutationFn: (username: string) => acceptFriendRequest(username),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      setAcceptError(null);
+      invalidate();
+    },
+    onError: (err) => {
+      setAcceptError(err instanceof ApiError ? err.message : "Couldn't accept that request -- try again.");
+    },
   });
 
   const declineMutation = useMutation({
@@ -103,6 +113,8 @@ export default function FriendsView() {
 
       {friendsQuery.isLoading && <div style={{ color: "var(--text-muted)" }}>Loading...</div>}
       {friendsQuery.isError && <div style={{ color: "#e34948" }}>Couldn't load your friends.</div>}
+
+      {acceptError && <div style={{ fontSize: 13, color: "#e34948" }}>{acceptError}</div>}
 
       {data && data.incoming_requests.length > 0 && (
         <FriendListSection

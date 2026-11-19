@@ -19,6 +19,42 @@ type settingsResponse struct {
 	// it's already the one endpoint returning your own account-identity
 	// fields, not a new one-off endpoint just for this.
 	MemberSince string `json:"member_since"`
+	// Added 2026-11 for the Account section of the web Settings page.
+	// PendingEmail is the address a not-yet-confirmed "change email" is
+	// waiting on, or null.
+	Email         string  `json:"email"`
+	EmailVerified bool    `json:"email_verified"`
+	PendingEmail  *string `json:"pending_email"`
+}
+
+// loadSettings reads everything settingsResponse carries for one user.
+func (s *Server) loadSettings(r *http.Request, userID int64) (settingsResponse, error) {
+	var resp settingsResponse
+	var createdAt time.Time
+	var verifiedAt sql.NullTime
+	err := s.DB.QueryRowContext(r.Context(),
+		`SELECT username, public_profile, created_at, email, email_verified_at FROM users WHERE id = $1`, userID,
+	).Scan(&resp.Username, &resp.PublicProfile, &createdAt, &resp.Email, &verifiedAt)
+	if err != nil {
+		return resp, err
+	}
+	resp.MemberSince = createdAt.Format("2006-01-02")
+	resp.EmailVerified = verifiedAt.Valid
+
+	var pending sql.NullString
+	err = s.DB.QueryRowContext(r.Context(),
+		`SELECT new_email FROM email_tokens
+		 WHERE user_id = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > now()
+		 ORDER BY created_at DESC LIMIT 1`,
+		userID, purposeChangeEmail,
+	).Scan(&pending)
+	if err != nil && err != sql.ErrNoRows {
+		return resp, err
+	}
+	if pending.Valid {
+		resp.PendingEmail = &pending.String
+	}
+	return resp, nil
 }
 
 // handleGetSettings serves GET /v1/me/settings. Originally just the one
@@ -29,16 +65,11 @@ type settingsResponse struct {
 // first thing to actually land there.
 func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 	userID := r.Context().Value(userIDKey).(int64)
-	var resp settingsResponse
-	var createdAt time.Time
-	err := s.DB.QueryRowContext(r.Context(),
-		`SELECT username, public_profile, created_at FROM users WHERE id = $1`, userID,
-	).Scan(&resp.Username, &resp.PublicProfile, &createdAt)
+	resp, err := s.loadSettings(r, userID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load settings")
 		return
 	}
-	resp.MemberSince = createdAt.Format("2006-01-02")
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -62,6 +93,12 @@ func (s *Server) handlePatchSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "public_profile is required")
 		return
 	}
+	// Turning the public page ON needs a verified email (2026-11).
+	// Turning it off is always allowed.
+	if verified, _ := r.Context().Value(userVerifiedKey).(bool); *req.PublicProfile && !verified {
+		writeErrorCode(w, http.StatusForbidden, codeEmailNotVerified, "Verify your email before making your profile public.")
+		return
+	}
 
 	if _, err := s.DB.ExecContext(r.Context(),
 		`UPDATE users SET public_profile = $1 WHERE id = $2`, *req.PublicProfile, userID,
@@ -70,16 +107,11 @@ func (s *Server) handlePatchSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var resp settingsResponse
-	var createdAt time.Time
-	err := s.DB.QueryRowContext(r.Context(),
-		`SELECT username, public_profile, created_at FROM users WHERE id = $1`, userID,
-	).Scan(&resp.Username, &resp.PublicProfile, &createdAt)
+	resp, err := s.loadSettings(r, userID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load settings")
 		return
 	}
-	resp.MemberSince = createdAt.Format("2006-01-02")
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -122,9 +154,12 @@ func (s *Server) handlePublicProfile(w http.ResponseWriter, r *http.Request) {
 
 	var userID int64
 	var memberSince time.Time
+	// A profile is only shown for a verified email (2026-11). An
+	// unverified user cannot switch public_profile on in the first place
+	// (handlePatchSettings), this is the second lock on the same door.
 	var isPublic bool
 	err := s.DB.QueryRowContext(r.Context(),
-		`SELECT id, created_at, public_profile FROM users WHERE username = $1`, username,
+		`SELECT id, created_at, public_profile AND email_verified_at IS NOT NULL FROM users WHERE username = $1`, username,
 	).Scan(&userID, &memberSince, &isPublic)
 	if err == sql.ErrNoRows || !isPublic {
 		writeError(w, http.StatusNotFound, "no public profile for that username")

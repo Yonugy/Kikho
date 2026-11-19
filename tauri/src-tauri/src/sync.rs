@@ -54,6 +54,23 @@ fn err_text(body: &Value) -> String {
     }
 }
 
+/// Turns a refused sign in or sign up into the sentence the window shows.
+/// The two cases people hit most get a plain sentence of their own; every
+/// other refusal keeps the status code and the backend's text.
+///
+/// "Too many attempts" (429) uses the backend's own sentence because it
+/// already says how long to wait ("Try again in 12 minutes.").
+fn sign_in_error(status: u16, body: &Value) -> String {
+    match status {
+        401 => "Wrong email or password.".to_string(),
+        429 => match body.get("error").and_then(Value::as_str) {
+            Some(text) if !text.is_empty() => text.to_string(),
+            _ => "Too many attempts. Wait a few minutes and try again.".to_string(),
+        },
+        _ => format!("Login/signup failed ({}): {}", status, err_text(body)),
+    }
+}
+
 /// "win32" / "darwin" / "linux", the same strings agent.py sends.
 pub fn platform_name() -> &'static str {
     if cfg!(target_os = "windows") {
@@ -105,8 +122,11 @@ pub fn register_device(
     let resp = post_json(&format!("{backend_url}{path}"), &payload, None)
         .map_err(|e| format!("Could not reach {backend_url}: {e}"))?;
     if resp.status != 200 && resp.status != 201 {
-        return Err(format!("Login/signup failed ({}): {}", resp.status, err_text(&resp.body)));
+        return Err(sign_in_error(resp.status, &resp.body));
     }
+    // Only an explicit `false` counts: a backend from before email
+    // verification existed does not send the field at all.
+    let needs_verification = resp.body.get("email_verified").and_then(Value::as_bool) == Some(false);
     let token = resp
         .body
         .get("token")
@@ -136,7 +156,12 @@ pub fn register_device(
     store.set_setting("device_token", device_token).map_err(|e| e.to_string())?;
     let account_name = resp_username.clone().unwrap_or_else(|| email.to_string());
     store.set_setting("account_name", &account_name).map_err(|e| e.to_string())?;
-    Ok(format!("Signed in as {signed_in_as}. Registered device '{name}', syncing is now on."))
+    let mut message = format!("Signed in as {signed_in_as}. Registered device '{name}', syncing is now on.");
+    if needs_verification {
+        // Not an error: an unverified account still tracks and syncs.
+        message.push_str(" Check your email to verify your account.");
+    }
+    Ok(message)
 }
 
 /// One sync pass. Returns (buckets synced, error). Same contract as
@@ -180,6 +205,12 @@ pub fn sync_once(store: &Store, backend_url: &str, device_token: &str, limit: i6
             }
             let inserted = resp.body.get("inserted").and_then(Value::as_u64).map(|n| n as usize);
             (inserted.unwrap_or(ids.len()), None)
+        }
+        // The backend no longer accepts this device's token: the device was
+        // removed in the dashboard's Settings, or the account was deleted.
+        // Counting carries on locally and the rows stay queued.
+        Ok(resp) if resp.status == 401 => {
+            (0, Some("This device was removed from your account. Sign in again.".to_string()))
         }
         Ok(resp) => (0, Some(format!("sync failed ({}): {}", resp.status, err_text(&resp.body)))),
         Err(e) => (0, Some(format!("sync failed: could not reach the backend: {e}"))),
@@ -281,11 +312,19 @@ mod tests {
 
     #[test]
     fn failed_sync_keeps_rows_for_retry() {
-        let backend = start(|_, _| (401, json!({ "error": "bad token" })));
+        let backend = start(|_, _| (401, json!({ "error": "invalid device token" })));
         let store = store_with_rows();
         let (n, err) = sync_once(&store, &backend.url, "nope", 500);
         assert_eq!(n, 0);
-        assert!(err.unwrap().contains("401"));
+        assert_eq!(err.as_deref(), Some("This device was removed from your account. Sign in again."));
+        assert_eq!(store.unsynced_batch(10).unwrap().len(), 2);
+
+        // any other refusal keeps its status code and the backend's text
+        let backend = start(|_, _| (429, json!({ "error": "too many ingest requests -- slow down" })));
+        let (n, err) = sync_once(&store, &backend.url, "tok", 500);
+        assert_eq!(n, 0);
+        let err = err.unwrap();
+        assert!(err.contains("429") && err.contains("slow down"));
         assert_eq!(store.unsynced_batch(10).unwrap().len(), 2);
 
         // unreachable backend
@@ -320,6 +359,57 @@ mod tests {
         assert_eq!(seen[0].body["email"], "a@b.c");
         assert_eq!(seen[1].auth.as_deref(), Some("Bearer jwt1"));
         assert_eq!(seen[1].body["platform"], platform_name());
+    }
+
+    #[test]
+    fn sign_in_refusals_are_plain_sentences() {
+        // wrong password
+        let backend = start(|_, _| (401, json!({ "error": "invalid email or password", "code": "invalid_credentials" })));
+        let store = Store::open_in_memory().unwrap();
+        let err = register_device(&store, &backend.url, true, "a@b.c", "pw", None).unwrap_err();
+        assert_eq!(err, "Wrong email or password.");
+        assert_eq!(store.get_setting("device_token"), None);
+
+        // too many attempts: the backend's sentence, which says how long to wait
+        let backend = start(|_, _| {
+            (
+                429,
+                json!({ "error": "Too many attempts. Try again in 12 minutes.", "code": "rate_limited", "retry_after_seconds": 700 }),
+            )
+        });
+        let err = register_device(&store, &backend.url, true, "a@b.c", "pw", None).unwrap_err();
+        assert_eq!(err, "Too many attempts. Try again in 12 minutes.");
+
+        // too many attempts with no readable body still gets a sentence
+        let backend = start(|_, _| (429, json!({})));
+        let err = register_device(&store, &backend.url, true, "a@b.c", "pw", None).unwrap_err();
+        assert_eq!(err, "Too many attempts. Wait a few minutes and try again.");
+    }
+
+    #[test]
+    fn unverified_email_is_a_reminder_not_an_error() {
+        let backend = start(|path, _| match path {
+            "/v1/auth/signup" => (201, json!({ "token": "jwt1", "username": "newbie", "email_verified": false })),
+            "/v1/agent/register-device" => (201, json!({ "device_token": "devtok1" })),
+            _ => (404, json!({})),
+        });
+        let store = Store::open_in_memory().unwrap();
+        let msg = register_device(&store, &backend.url, false, "a@b.c", "password1", Some("newbie")).unwrap();
+        assert!(msg.contains("syncing is now on"));
+        assert!(msg.ends_with("Check your email to verify your account."));
+        assert_eq!(store.get_setting("device_token").as_deref(), Some("devtok1"));
+
+        // verified, or an older backend that does not send the field: no reminder
+        for login in [json!({ "token": "jwt1", "username": "u", "email_verified": true }), json!({ "token": "jwt1", "username": "u" })] {
+            let backend = start(move |path, _| match path {
+                "/v1/auth/login" => (200, login.clone()),
+                "/v1/agent/register-device" => (201, json!({ "device_token": "devtok2" })),
+                _ => (404, json!({})),
+            });
+            let store = Store::open_in_memory().unwrap();
+            let msg = register_device(&store, &backend.url, true, "a@b.c", "password1", None).unwrap();
+            assert!(!msg.contains("verify"), "unexpected reminder in: {msg}");
+        }
     }
 
     #[test]

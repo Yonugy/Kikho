@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   fetchLeaderboardKeystrokes,
   fetchLeaderboardStreak,
+  fetchSettings,
   getUsername,
   type LeaderboardEntry,
   type LeaderboardWindow,
@@ -53,6 +54,10 @@ export default function LeaderboardsView() {
     queryFn: () => (metric === "keystrokes" ? fetchLeaderboardKeystrokes(window, scope) : fetchLeaderboardStreak(scope)),
     refetchInterval: REFETCH_MS,
   });
+
+  // Same cached ["settings"] query the Settings tab and the verify-email
+  // banner use, only read here to know whether to show the note below.
+  const settingsQuery = useQuery({ queryKey: ["settings"], queryFn: fetchSettings });
 
   const entries = query.data;
   const valueLabel = metric === "keystrokes" ? "Keystrokes" : "Longest streak";
@@ -147,6 +152,16 @@ export default function LeaderboardsView() {
               </button>
             );
           })}
+        </div>
+      )}
+
+      {/* Unverified accounts are left off the global board by the
+          backend (2026-11). Without this note that just looks like a bug
+          to the person it happens to. */}
+      {scope === "global" && settingsQuery.data && !settingsQuery.data.email_verified && (
+        <div style={{ color: "var(--text-muted)", fontSize: 13 }}>
+          You won't appear on the global board until you verify your email. Use the link we emailed you, or
+          press Resend in the banner at the top.
         </div>
       )}
 

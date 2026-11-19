@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchSettings, updatePublicProfile } from "../api";
+import { errorMessage, fetchSettings, updatePublicProfile } from "../api";
+import AccountSettings from "./AccountSettings";
 
 // Public-profile opt-in toggle (2026-09-02). Off by default on the backend
 // (see settings.go) -- this is the only UI for turning it on, and the only
@@ -94,11 +95,18 @@ export default function SettingsView() {
             </div>
           )}
 
+          {/* Shows the backend's own sentence when it has one, e.g.
+              "Verify your email before making your profile public." */}
           {toggleMutation.isError && (
-            <div style={{ color: "#e34948", fontSize: 13 }}>Couldn't update this -- try again.</div>
+            <div style={{ color: "#e34948", fontSize: 13 }}>
+              {errorMessage(toggleMutation.error, "Couldn't update this -- try again.")}
+            </div>
           )}
         </div>
       )}
+
+      {/* Email, password, devices and delete account (2026-11). */}
+      {settings && <AccountSettings settings={settings} />}
     </div>
   );
 }

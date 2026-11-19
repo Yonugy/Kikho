@@ -49,6 +49,7 @@ export default function PublicFooter({ variant = "auto" }: PublicFooterProps) {
   const productLinks: FooterLinkItem[] = [
     { label: "Features", to: "/features" },
     { label: "Download", to: "/download" },
+    { label: "Help Center", to: "/help" },
     signedIn ? { label: "Go to dashboard", to: "/app" } : { label: "Sign in", to: "/login" },
   ];
   // const projectLinks: FooterLinkItem[] = [

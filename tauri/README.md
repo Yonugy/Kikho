@@ -10,7 +10,18 @@ It reads and writes the same database as the Python agent (`agent.py`), so an ex
 - Syncs every 60 seconds once signed in.
 - Serves per-key counts on `127.0.0.1:8787` for the dashboard (access code shown in the window).
 - Closing the window hides it to the tray. Quit from the tray menu.
-- "Start when I sign in" is off until you switch it on.
+- "Start KeyCount when I sign in to this computer" is switched on the first time an installed copy opens. Untick it in the window's Settings box and the choice is kept.
+
+## Signing in
+
+The window signs in with your KeyCount email and password, registers this computer, and then keeps only a device token. The password is not stored.
+
+- A wrong email or password shows "Wrong email or password."
+- Too many tries shows the backend's own sentence, which says how long to wait.
+- An account whose email is not verified yet still signs in and syncs. The window adds "Check your email to verify your account." as a reminder.
+- If the computer is removed from the account in the dashboard's Settings, or the account is deleted, syncing shows "This device was removed from your account. Sign in again." Counting carries on locally.
+
+These messages are in version 0.2.2 and later. Older versions keep working and show the backend's text with its status code instead.
 
 ## Permissions
 

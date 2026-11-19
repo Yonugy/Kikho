@@ -40,6 +40,10 @@ export default function PublicNav({ variant = "auto" }: PublicNavProps) {
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
+        // Wraps instead of overflowing on a narrow phone now that there
+        // are four links (Help added 2026-11).
+        flexWrap: "wrap",
+        gap: "10px 24px",
         padding: "20px 32px",
         maxWidth: 1100,
         width: "100%",
@@ -58,12 +62,15 @@ export default function PublicNav({ variant = "auto" }: PublicNavProps) {
       >
         KeyCount
       </Link>
-      <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "10px 24px" }}>
         <Link to="/features" style={dark ? navLinkStyleDark : navLinkStyle}>
           Features
         </Link>
         <Link to="/download" style={dark ? navLinkStyleDark : navLinkStyle}>
           Download
+        </Link>
+        <Link to="/help" style={dark ? navLinkStyleDark : navLinkStyle}>
+          Help
         </Link>
         <Link
           to={signedIn ? "/app" : "/login"}
