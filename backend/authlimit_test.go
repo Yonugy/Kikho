@@ -121,13 +121,17 @@ func TestClientIP(t *testing.T) {
 		want   string
 	}{
 		{"hops 0 ignores the header", "10.0.0.5:4000", []string{"6.6.6.6"}, 0, "10.0.0.5"},
-		{"render shape, one hop skipped", "10.0.0.5:4000", []string{"203.0.113.7, 104.22.17.40"}, 1, "203.0.113.7"},
-		{"faked entry on the left is ignored", "10.0.0.5:4000", []string{"6.6.6.6, 203.0.113.7, 104.22.17.40"}, 1, "203.0.113.7"},
-		{"faked header sent as a separate line", "10.0.0.5:4000", []string{"6.6.6.6", "203.0.113.7, 104.22.17.40"}, 1, "203.0.113.7"},
-		{"chain too short falls back to the connection", "10.0.0.5:4000", []string{"104.22.17.40"}, 1, "10.0.0.5"},
+		// The shape seen on Render in 2026-11: something on the visitor's
+		// side, then the visitor's real address added by Render's proxy.
+		{"render shape, last entry is the visitor", "[::1]:4000", []string{"198.51.100.20, 203.0.113.7"}, 1, "203.0.113.7"},
+		{"render with a single entry", "[::1]:4000", []string{"203.0.113.7"}, 1, "203.0.113.7"},
+		{"faked entries on the left are ignored", "[::1]:4000", []string{"6.6.6.6, 7.7.7.7, 203.0.113.7"}, 1, "203.0.113.7"},
+		{"faked header sent as a separate line", "[::1]:4000", []string{"6.6.6.6", "203.0.113.7"}, 1, "203.0.113.7"},
+		{"two trusted proxies", "10.0.0.5:4000", []string{"6.6.6.6, 203.0.113.7, 104.22.17.40"}, 2, "203.0.113.7"},
+		{"chain too short falls back to the connection", "10.0.0.5:4000", []string{"104.22.17.40"}, 2, "10.0.0.5"},
 		{"no header falls back to the connection", "10.0.0.5:4000", nil, 1, "10.0.0.5"},
-		{"garbage in the chosen slot falls back", "10.0.0.5:4000", []string{"not-an-ip, 104.22.17.40"}, 1, "10.0.0.5"},
-		{"ipv6 is grouped by /64", "10.0.0.5:4000", []string{"2001:db8:1:2:aaaa:bbbb:cccc:dddd, 104.22.17.40"}, 1, "2001:db8:1:2::/64"},
+		{"garbage in the chosen slot falls back", "10.0.0.5:4000", []string{"6.6.6.6, not-an-ip"}, 1, "10.0.0.5"},
+		{"ipv6 is grouped by /64", "[::1]:4000", []string{"2001:db8:1:2:aaaa:bbbb:cccc:dddd"}, 1, "2001:db8:1:2::/64"},
 		{"ipv6 connection address", "[2001:db8::1]:4000", nil, 0, "2001:db8::/64"},
 	}
 	for _, c := range cases {
