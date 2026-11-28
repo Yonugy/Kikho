@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { appVersionLabel } from "../lib/appVersion";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   changeEmail,
@@ -336,7 +337,7 @@ function DevicesCard() {
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 14, color: "var(--text-primary)", wordBreak: "break-all" }}>{d.name}</div>
                 <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  {platformLabel(d.platform)}, {lastSeenLabel(d.last_seen_at)}
+                  {platformLabel(d.platform)}, {appVersionLabel(d.app_version)}, {lastSeenLabel(d.last_seen_at)}
                 </div>
               </div>
               {confirmId === d.id ? (

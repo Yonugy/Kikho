@@ -8,6 +8,7 @@ pub mod legacy;
 pub mod store;
 pub mod sync;
 pub mod tracker;
+pub mod update;
 
 use hooks::{HookStatus, Sink};
 use serde_json::{json, Value};
@@ -46,6 +47,8 @@ struct AppState {
     db_path: String,
     /// The old KeyCount app is running too (see legacy.rs).
     old_app_running: Arc<AtomicBool>,
+    /// The newest released version GitHub reported, once checked (update.rs).
+    latest_version: Arc<Mutex<Option<String>>>,
 }
 
 /// Feeds raw input events into the tracker.
@@ -119,7 +122,32 @@ fn get_status(app: AppHandle, state: State<'_, AppState>) -> Value {
         "db_path": state.db_path,
         "autostart": autostart,
         "old_app_running": state.old_app_running.load(Ordering::Relaxed),
+        "update": update_json(&state),
     })
+}
+
+/// The update box for the window: null, or the newer version to offer.
+fn update_json(state: &AppState) -> Value {
+    let latest = state.latest_version.lock().ok().and_then(|g| g.clone());
+    let dismissed = state.store.get_setting(update::DISMISSED_SETTING);
+    match update::offer(latest.as_deref(), sync::APP_VERSION, dismissed.as_deref()) {
+        Some(v) => json!({ "version": v }),
+        None => Value::Null,
+    }
+}
+
+/// "Not now" on the update box: stay quiet about this version. A newer
+/// one shows the box again.
+#[tauri::command]
+fn dismiss_update(state: State<'_, AppState>, version: String) -> Result<(), String> {
+    state.store.set_setting(update::DISMISSED_SETTING, version.trim()).map_err(|e| e.to_string())
+}
+
+/// "Download" on the update box: opens the website's download page.
+#[tauri::command]
+fn open_download(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener().open_url(update::DOWNLOAD_PAGE, None::<&str>).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
@@ -245,6 +273,27 @@ fn spawn_background(state: &AppState, current_app: Arc<RwLock<String>>) {
         })
         .ok();
 
+    // Update check: once shortly after start, then every 12 hours. A failed
+    // check (offline, rate limited) keeps the last known answer.
+    let latest = state.latest_version.clone();
+    std::thread::Builder::new()
+        .name("kikho-update-check".into())
+        .spawn(move || {
+            std::thread::sleep(update::FIRST_CHECK_DELAY);
+            loop {
+                match update::fetch_latest(update::LATEST_RELEASE_API) {
+                    Ok(v) => {
+                        if let Ok(mut g) = latest.lock() {
+                            *g = Some(v);
+                        }
+                    }
+                    Err(e) => eprintln!("update check: {e}"),
+                }
+                std::thread::sleep(update::CHECK_INTERVAL);
+            }
+        })
+        .ok();
+
     // Old KeyCount app still running? The window warns while it is.
     let flag = state.old_app_running.clone();
     std::thread::Builder::new()
@@ -287,6 +336,7 @@ pub fn run() {
         last_sync: Arc::new(Mutex::new(SyncInfo::default())),
         db_path: db_path.display().to_string(),
         old_app_running: Arc::new(AtomicBool::new(false)),
+        latest_version: Arc::new(Mutex::new(None)),
     };
 
     // Input hooks.
@@ -344,6 +394,8 @@ pub fn run() {
             sign_out,
             open_dashboard,
             open_legal,
+            open_download,
+            dismiss_update,
             open_input_settings,
             restart_app,
             set_autostart

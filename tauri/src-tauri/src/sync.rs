@@ -18,6 +18,11 @@ use std::time::Duration;
 // backend to its own domain").
 pub const DEFAULT_BACKEND_URL: &str = "https://keycount.onrender.com";
 
+/// This app's version, reported to the backend so the website can tell
+/// which version each computer runs (backend devices.go, AppVersionHeader).
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+const APP_VERSION_HEADER: &str = "X-App-Version";
+
 pub struct HttpResponse {
     pub status: u16,
     pub body: Value,
@@ -32,7 +37,7 @@ pub fn post_json(url: &str, payload: &Value, token: Option<&str>) -> Result<Http
         .http_status_as_error(false)
         .build()
         .into();
-    let mut req = agent.post(url);
+    let mut req = agent.post(url).header(APP_VERSION_HEADER, APP_VERSION);
     if let Some(t) = token {
         req = req.header("Authorization", format!("Bearer {t}"));
     }
@@ -147,7 +152,7 @@ pub fn register_device(
     let name = device_name();
     let resp = post_json(
         &format!("{backend_url}/v1/agent/register-device"),
-        &json!({ "name": name, "platform": platform_name() }),
+        &json!({ "name": name, "platform": platform_name(), "app_version": APP_VERSION }),
         Some(&token),
     )
     .map_err(|e| format!("Could not reach {backend_url}: {e}"))?;
@@ -236,6 +241,7 @@ pub mod test_support {
         pub method: String,
         pub path: String,
         pub auth: Option<String>,
+        pub app_version: Option<String>,
         pub body: Value,
     }
 
@@ -267,8 +273,13 @@ pub mod test_support {
                     .iter()
                     .find(|h| h.field.equiv("Authorization"))
                     .map(|h| h.value.to_string());
+                let app_version = req
+                    .headers()
+                    .iter()
+                    .find(|h| h.field.equiv("X-App-Version"))
+                    .map(|h| h.value.to_string());
                 let path = req.url().to_string();
-                log.lock().unwrap().push(Seen { method: req.method().to_string(), path: path.clone(), auth, body: body.clone() });
+                log.lock().unwrap().push(Seen { method: req.method().to_string(), path: path.clone(), auth, app_version, body: body.clone() });
                 let (status, resp_body) = respond(&path, &body);
                 let header = tiny_http::Header::from_bytes(&b"Content-Type"[..], &b"application/json"[..]).unwrap();
                 let _ = req.respond(
@@ -305,6 +316,8 @@ mod tests {
         assert_eq!(seen[0].method, "POST");
         assert_eq!(seen[0].path, "/v1/ingest/batch");
         assert_eq!(seen[0].auth.as_deref(), Some("Bearer devtok"));
+        // Every upload says which app version sent it.
+        assert_eq!(seen[0].app_version.as_deref(), Some(APP_VERSION));
         let arr = seen[0].body.as_array().unwrap();
         assert_eq!(arr.len(), 2);
         let first = &arr[0];
@@ -367,6 +380,7 @@ mod tests {
         assert_eq!(seen[0].body["email"], "a@b.c");
         assert_eq!(seen[1].auth.as_deref(), Some("Bearer jwt1"));
         assert_eq!(seen[1].body["platform"], platform_name());
+        assert_eq!(seen[1].body["app_version"], APP_VERSION);
     }
 
     #[test]

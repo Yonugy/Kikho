@@ -32,7 +32,7 @@ Where to look:
 | POST | `/v1/auth/verify-email`       | none (link token in body) | Body `{token}`. Marks the email verified. Added 2026-11. |
 | POST | `/v1/auth/resend-verification` | user JWT          | Emails a new verification link and cancels the old one. Answers `already_verified` if there is nothing to do. Added 2026-11. |
 | POST | `/v1/auth/confirm-email-change` | none (link token in body) | Body `{token}`. Switches the account to the new email. Added 2026-11. |
-| POST | `/v1/agent/register-device`  | user JWT           | Registers a device, returns a device token |
+| POST | `/v1/agent/register-device`  | user JWT           | Body `{name, platform, app_version}`. Registers a device, returns a device token. `app_version` is optional (sent by Kikho 0.3.0 and later). |
 | POST | `/v1/ingest/batch`            | device token       | Accepts an array of `agent.py`'s per-minute buckets |
 | GET  | `/v1/me/stats?range=`         | user JWT           | `today` / `week` / `month` / `all` totals + streak + per-day averages (see 2026-09-07 note) |
 | GET  | `/v1/me/history?days=`        | user JWT           | Daily rollup rows for the dashboard's History chart + heatmap. `days` defaults to 30, max 366. Only returns days with activity — the frontend zero-fills gaps. |
@@ -45,7 +45,7 @@ Where to look:
 | POST | `/v1/me/change-password`      | user JWT           | Body `{current_password, new_password}`. Signs every session out and returns a fresh token pair for the caller. 403 `wrong_password` if the current password is wrong. Added 2026-11. |
 | POST | `/v1/me/change-email`         | user JWT           | Body `{password, new_email}`. Emails a confirmation link to the new address. The email changes only when that link is opened. Added 2026-11. |
 | POST | `/v1/me/delete-account`       | user JWT           | Body `{password}`. Deletes the account and all of its data. Added 2026-11. |
-| GET  | `/v1/me/devices`              | user JWT           | Lists the computers currently allowed to upload: `[{id, name, platform, last_seen_at}]`. Added 2026-11. |
+| GET  | `/v1/me/devices`              | user JWT           | Lists the computers currently allowed to upload: `[{id, name, platform, last_seen_at, app_version}]`. `app_version` is null for apps that never report one. Added 2026-11. |
 | DELETE | `/v1/me/devices/{id}`       | user JWT           | Switches that device's token off. Its uploaded history stays. Added 2026-11. |
 | GET  | `/v1/leaderboards/keystrokes?window=&scope=` | user JWT | Top 50 by total keystrokes. `window` is `daily` / `weekly` / `alltime`, defaults to `daily`. `scope` is `global` (default) or `friends` (you + your accepted friends only), added 2026-09-11. Users with zero activity in the window are omitted. Since 2026-11 the global scope also omits users with an unverified email. |
 | GET  | `/v1/leaderboards/streak?scope=` | user JWT       | Top 50 by all-time longest streak (not current streak). `scope` is `global` (default) or `friends`, added 2026-09-11. Same unverified rule as above. |
@@ -361,6 +361,7 @@ Added 2026-11. The schema used to be one block of `CREATE TABLE IF NOT EXISTS` t
 | `00001_baseline.sql` | The schema exactly as the old code created it |
 | `00002_accounts.sql` | Lowercase emails, email verification, session ending, device removal, the `email_tokens` table |
 | `00003_terms.sql` | `terms_accepted_at` and `terms_version` on `users`, both empty for existing accounts |
+| `00004_device_version.sql` | `app_version` on `devices`, empty until a device reports one |
 
 **When they run.** On every server start, before it accepts requests. If a migration fails the server does not start. Each migration runs inside one transaction, so a failure leaves nothing half done.
 
@@ -552,6 +553,7 @@ One row per machine you've registered with `agent.py --register`.
 | `device_token` | text, unique | the secret `agent.py` uses to authenticate ingest calls -- separate from your login password on purpose, so a leaked device token can't log in as you |
 | `last_seen_at` | timestamp | updated every time this device successfully calls `/v1/ingest/batch` |
 | `revoked_at` | timestamp, nullable | set when the user removes the device in Settings. A revoked device's token is refused. Its row and history stay. Added 2026-11. |
+| `app_version` | text, nullable | the desktop app version this device last reported, from `app_version` at registration or the `X-App-Version` header on uploads. Values that do not look like a version are ignored, and an upload without the header keeps the old value. Null for KeyCount 0.2.x and the Python agent, which never send it. Added 2026-11 (migration 00004). |
 
 ### `activity_buckets`
 The raw data -- one row per minute of activity per app, per device. This is

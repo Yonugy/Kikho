@@ -5,6 +5,7 @@ import PublicFooter from "./PublicFooter";
 import HelpBlocks from "./help/HelpBlocks";
 import { downloadGuide } from "../content/downloadGuide";
 import { playPressSound, playReleaseSound, playCtaHoverSound } from "../lib/clickSound";
+import { LATEST_RELEASE_API } from "../lib/appVersion";
 
 type OS = "mac" | "windows";
 
@@ -28,12 +29,11 @@ type OS = "mac" | "windows";
 // Layout: both installers side by side (Windows first), a short must-do
 // list under each, and the build-from-source steps tucked into a closed
 // <details> so they stay out of the way until someone asks for them.
-// Renamed from Yonugy/KeyCount. GitHub redirects the old name, but this should
-// match the real repo name.
-const REPO = "Yonugy/kikho";
-const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`;
+// The repo (renamed from Yonugy/KeyCount) lives in lib/appVersion.ts, shared
+// with the dashboard's update banner.
+const LATEST_API = LATEST_RELEASE_API;
 // No longer used: the button is disabled instead of falling back to this page.
-// const RELEASES_PAGE = `https://github.com/${REPO}/releases/latest`;
+// const RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases/latest`;
 const ASSET_PATTERN: Record<OS, RegExp> = {
   mac: /^(Kikho|KeyCount)_v.+\.dmg$/,
   windows: /^(Kikho|KeyCount)_v.+\.exe$/,

@@ -156,6 +156,12 @@ func (r apiResult) str(key string) string {
 // call sends one JSON request through the real routes.
 func (e *testEnv) call(method, path, bearer string, body any) apiResult {
 	e.t.Helper()
+	return e.callWithHeaders(method, path, bearer, nil, body)
+}
+
+// callWithHeaders is call with extra request headers.
+func (e *testEnv) callWithHeaders(method, path, bearer string, headers map[string]string, body any) apiResult {
+	e.t.Helper()
 	var reader *bytes.Reader
 	if body != nil {
 		raw, err := json.Marshal(body)
@@ -171,6 +177,9 @@ func (e *testEnv) call(method, path, bearer string, body any) apiResult {
 	req.Header.Set("Content-Type", "application/json")
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
 	}
 	rec := httptest.NewRecorder()
 	e.h.ServeHTTP(rec, req)

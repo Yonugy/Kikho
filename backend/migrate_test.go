@@ -65,7 +65,7 @@ func TestMigrateFreshDatabase(t *testing.T) {
 	if got := appliedVersions(t, db); !sameVersions(got, allVersions) {
 		t.Fatalf("want versions %v applied, got %v", allVersions, got)
 	}
-	for _, col := range [][2]string{{"users", "email_verified_at"}, {"users", "sessions_valid_after"}, {"devices", "revoked_at"}, {"email_tokens", "token_hash"}, {"users", "terms_accepted_at"}, {"users", "terms_version"}} {
+	for _, col := range [][2]string{{"users", "email_verified_at"}, {"users", "sessions_valid_after"}, {"devices", "revoked_at"}, {"email_tokens", "token_hash"}, {"users", "terms_accepted_at"}, {"users", "terms_version"}, {"devices", "app_version"}} {
 		if !hasColumn(t, db, col[0], col[1]) {
 			t.Errorf("missing %s.%s after migrating", col[0], col[1])
 		}
@@ -234,7 +234,7 @@ func TestBaselineOnlyRecordsWithoutApplyingLaterMigrations(t *testing.T) {
 }
 
 // Every migration in migrations/, in order. Update when adding one.
-var allVersions = []int64{1, 2, 3}
+var allVersions = []int64{1, 2, 3, 4}
 
 func sameVersions(got, want []int64) bool {
 	if len(got) != len(want) {
@@ -290,10 +290,57 @@ func TestMigrationThreeOnADatabaseAtVersionTwo(t *testing.T) {
 	}
 
 	// And it can be rolled back cleanly.
-	if _, err := p.Down(ctx); err != nil {
-		t.Fatalf("rolling back migration 3: %v", err)
+	if _, err := p.DownTo(ctx, 2); err != nil {
+		t.Fatalf("rolling back to version 2: %v", err)
 	}
 	if hasColumn(t, db, "users", "terms_accepted_at") || hasColumn(t, db, "users", "terms_version") {
 		t.Fatal("rolling back should remove the terms columns")
+	}
+}
+
+// The live database is at version 3 (terms) when migration 4 ships. Its
+// devices must keep working, with no version until they report one.
+func TestMigrationFourOnADatabaseAtVersionThree(t *testing.T) {
+	db := openTestDB(t)
+	wipeDB(t, db)
+	ctx := context.Background()
+
+	p, err := newMigrator(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 3); err != nil {
+		t.Fatalf("migrating to version 3: %v", err)
+	}
+	var userID int64
+	if err := db.QueryRow(
+		`INSERT INTO users (email, username, password_hash, email_verified_at) VALUES ('dev@example.com', 'dev_user', 'x', now()) RETURNING id`,
+	).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO devices (user_id, name, platform, device_token) VALUES ($1, 'mac', 'darwin', 'tok-v3')`, userID); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Migrate(ctx, db); err != nil {
+		t.Fatalf("applying migration 4: %v", err)
+	}
+	if got := appliedVersions(t, db); !sameVersions(got, allVersions) {
+		t.Fatalf("want %v, got %v", allVersions, got)
+	}
+	var name string
+	var version sql.NullString
+	if err := db.QueryRow(`SELECT name, app_version FROM devices WHERE device_token = 'tok-v3'`).Scan(&name, &version); err != nil {
+		t.Fatal(err)
+	}
+	if name != "mac" || version.Valid {
+		t.Errorf("existing device changed: name=%q version=%v", name, version)
+	}
+
+	if _, err := p.DownTo(ctx, 3); err != nil {
+		t.Fatalf("rolling back migration 4: %v", err)
+	}
+	if hasColumn(t, db, "devices", "app_version") {
+		t.Fatal("rolling back should remove devices.app_version")
 	}
 }

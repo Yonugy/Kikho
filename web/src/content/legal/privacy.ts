@@ -30,6 +30,7 @@ export const privacyPolicy: LegalDoc = {
     { type: "h", text: "What the app sends to our server" },
     { type: "p", text: "When you sign in, the app registers your computer with its name as set in your system, such as \"Alex's MacBook\", and its platform, Windows or macOS." },
     { type: "p", text: "After that, every 60 seconds, it uploads only numbers, grouped by minute and by app: how many keys you pressed, how many of those were backspace, how many clicks, and how far the mouse moved. Each group comes with the app's short name, such as `chrome` or `Code`, the minute it happened and your local date. From these the server works out your daily totals, active minutes and streaks." },
+    { type: "p", text: "Each request also says which version of the app sent it, so the website can tell you when a computer needs an update." },
 
     { type: "h", text: "What we store about your account" },
     {
@@ -38,7 +39,7 @@ export const privacyPolicy: LegalDoc = {
         "Your email address, your username and a hashed password. We never store the password itself.",
         "When you joined, when your email was verified, and your profile setting, which is private by default.",
         "When you accepted the Terms of Use and this policy, and which version you accepted.",
-        "Your devices: each computer's name, its platform, when it last uploaded, and when you removed it, if you did.",
+        "Your devices: each computer's name, its platform, the app version it last reported, when it last uploaded, and when you removed it, if you did.",
         "The numbers your computers uploaded, and the daily totals and streaks made from them.",
         "Your friends and friend requests.",
         "Your website sign-in sessions and the links we email you, stored only as hashes. A link to change your email also keeps the new address until the link is used or expires after one hour.",
@@ -76,7 +77,7 @@ export const privacyPolicy: LegalDoc = {
         "Neon hosts our database.",
         "Vercel hosts this website.",
         "Brevo sends our emails: verification, password reset and account notices. It receives your email address, your username and the content of the email.",
-        "GitHub hosts the app downloads. The download page asks GitHub for the latest version straight from your browser.",
+        "GitHub hosts the app downloads. The download page and your dashboard ask GitHub for the latest version straight from your browser, and the app on your computer asks it when it starts and about twice a day after that, to check for updates. GitHub sees your network address when that happens, but no account details.",
       ],
     },
     { type: "p", text: "We do not sell your data and we do not show ads." },

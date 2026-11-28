@@ -253,6 +253,9 @@ export interface Device {
   name: string;
   platform: string;
   last_seen_at: string | null;
+  // The desktop app's version (2026-11). null for KeyCount 0.2.x and the
+  // Python agent, which never report one.
+  app_version: string | null;
 }
 
 export interface PublicProfile {

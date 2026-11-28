@@ -10,6 +10,7 @@ import SettingsView from "./SettingsView";
 import FriendsView from "./FriendsView";
 import SoundToggle from "./SoundToggle";
 import VerifyEmailBanner from "./VerifyEmailBanner";
+import AppUpdateBanner from "./AppUpdateBanner";
 
 type Tab = "today" | "history" | "keys" | "leaderboards" | "friends" | "profile" | "settings";
 
@@ -115,6 +116,9 @@ export default function Dashboard() {
 
       {/* Only renders while the email is unverified (2026-11). */}
       <VerifyEmailBanner />
+
+      {/* Desktop app updates and the KeyCount -> Kikho notice (2026-11). */}
+      <AppUpdateBanner />
 
       <nav style={{ display: "flex", gap: 4, marginBottom: 28, borderBottom: "1px solid var(--border)" }}>
         {TABS.map((t) => (

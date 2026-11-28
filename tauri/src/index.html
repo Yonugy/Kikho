@@ -69,6 +69,13 @@
       <button type="button" id="restartBtn" class="primary" hidden>Restart Kikho</button>
     </div>
   </div>
+  <div id="updateBanner" class="banner warn" hidden>
+    <span id="updateMsg"></span>
+    <div class="bannerActions">
+      <button type="button" class="primary" id="updateDownload">Download</button>
+      <button type="button" id="updateLater">Not now</button>
+    </div>
+  </div>
   <div id="oldAppBanner" class="banner bad" hidden>The old KeyCount app is still running, so every key is counted twice. Quit KeyCount from its tray or menu bar icon (right-click, then Quit), then uninstall it. Kikho keeps counting on its own.</div>
   <div id="portBanner" class="banner warn" hidden></div>
 
@@ -211,6 +218,13 @@
 
     $("oldAppBanner").hidden = !s.old_app_running;
 
+    var up = s.update;
+    $("updateBanner").hidden = !up;
+    if (up) {
+      updateVersion = up.version;
+      $("updateMsg").textContent = "Kikho v" + up.version + " is available. You have v" + s.version + ". Download it and install it over this one. Your counts and sign-in stay.";
+    }
+
     var pb = $("portBanner");
     pb.hidden = !s.keys_error;
     if (s.keys_error) pb.textContent = "The dashboard link is off: " + s.keys_error + ". Quit the old KeyCount app or any other counting agent, then reopen Kikho.";
@@ -233,6 +247,12 @@
     $("formMsg").hidden = true;
   }
   $("switchBtn").onclick = function () { setMode(!hasAccount); };
+  var updateVersion = "";
+  $("updateDownload").onclick = function () { invoke("open_download"); };
+  $("updateLater").onclick = function () {
+    if (!updateVersion) return;
+    invoke("dismiss_update", { version: updateVersion }).then(refresh);
+  };
   $("termsLink").onclick = function () { invoke("open_legal", { page: "terms" }); };
   $("privacyLink").onclick = function () { invoke("open_legal", { page: "privacy" }); };
 

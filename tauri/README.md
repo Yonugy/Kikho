@@ -27,6 +27,14 @@ Creating an account from the window shows one line under the button: creating an
 
 These messages are in version 0.2.2 and later. Older versions keep working and show the backend's text with its status code instead.
 
+## Version reporting and update check
+
+Since 0.3.0:
+
+- Every request to the backend carries an `X-App-Version` header, and registration sends `app_version`. The backend stores it per device, so the website's Settings shows each computer's version and the dashboard can say when one needs an update.
+- About 30 seconds after starting, and then every 12 hours, the app asks GitHub for the latest release (`update.rs`, `https://api.github.com/repos/Yonugy/kikho/releases/latest`). Pre-releases are skipped, so a version only counts once its pre-release box is unticked on GitHub. If the latest version is newer, the window shows a box with **Download**, which opens `https://kikho.app/download`, and **Not now**, which hides it until an even newer version comes out (saved as `update_dismissed_version` in the data file). Nothing is downloaded or installed automatically. A failed check (offline, rate limited) shows nothing.
+- Installing a newer Kikho over an older one keeps the data file, so counts and sign-in stay.
+
 ## Where the data is
 
 One SQLite file, shown at the bottom of the window next to **Data file**:
