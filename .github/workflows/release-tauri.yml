@@ -18,7 +18,7 @@ name: release-tauri
 #
 # Running it by hand from the Actions tab builds the same installers but
 # does not create a release. The files are kept as a workflow artifact
-# instead, which GitHub wraps in a zip for download.
+# instead, which GitHub wraps in a zip for download. 
 
 on:
   push:
