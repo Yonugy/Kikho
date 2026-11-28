@@ -14,14 +14,14 @@ export default {
       type: "list",
       items: [
         "The installers are not code-signed yet. Windows SmartScreen and macOS Gatekeeper warn about unsigned downloads from developers they do not recognise.",
-        "KeyCount listens to key presses to count them. Some security software treats any app that does this with suspicion, because keyloggers do it too. KeyCount only counts presses and never records what you type. See [Is this a keylogger?](/help/is-this-a-keylogger)",
+        "Kikho listens to key presses to count them. Some security software treats any app that does this with suspicion, because keyloggers do it too. Kikho only counts presses and never records what you type. See [Is this a keylogger?](/help/is-this-a-keylogger)",
       ],
     },
     { type: "h", text: "Check the file first" },
     {
       type: "steps",
       items: [
-        "Only use an installer you downloaded from the KeyCount [Download page](/download). Its buttons link to the project's releases on GitHub.",
+        "Only use an installer you downloaded from the Kikho [Download page](/download). Its buttons link to the project's releases on GitHub.",
         "Under **Verify your download** on that page, compare the file name and checksum with the file you have. If the checksum does not match, delete the file and download it again.",
       ],
     },
@@ -31,12 +31,12 @@ export default {
     {
       type: "steps",
       items: [
-        "Microsoft Defender: open **Windows Security**, go to **Virus & threat protection**, then **Protection history**. Select the KeyCount entry and choose **Allow** or **Restore**.",
-        "Other antivirus: look for its quarantine or blocked items list and restore or allow KeyCount. The steps differ for each product.",
-        "Run the installer again, or quit and reopen KeyCount if it was the app that was stopped.",
+        "Microsoft Defender: open **Windows Security**, go to **Virus & threat protection**, then **Protection history**. Select the Kikho entry and choose **Allow** or **Restore**.",
+        "Other antivirus: look for its quarantine or blocked items list and restore or allow Kikho. The steps differ for each product.",
+        "Run the installer again, or quit and reopen Kikho if it was the app that was stopped.",
       ],
     },
     { type: "h", text: "macOS Gatekeeper" },
-    { type: "p", text: "See **If macOS will not open it** in [Install KeyCount on macOS](/help/install-mac)." },
+    { type: "p", text: "See **If macOS will not open it** in [Install Kikho on macOS](/help/install-mac)." },
   ],
 } satisfies HelpArticle;

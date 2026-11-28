@@ -29,7 +29,20 @@ export default function HelpArticlePage() {
           <Link to="/help" data-click-sound style={{ color: "var(--text-muted)", textDecoration: "none" }}>
             &larr; Help Center
           </Link>
-          {article && <span> / {categoryTitle(article.category)}</span>}
+          {article && (
+            <>
+              {" / "}
+              {/* The category is a link too: it opens the Help Center at
+                  that category's section (cat-<id> on HelpCenterPage). */}
+              <Link
+                to={`/help#cat-${article.category}`}
+                data-click-sound
+                style={{ color: "var(--text-muted)", textDecoration: "none" }}
+              >
+                {categoryTitle(article.category)}
+              </Link>
+            </>
+          )}
         </div>
 
         {!article ? (

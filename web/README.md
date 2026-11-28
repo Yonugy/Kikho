@@ -1,4 +1,8 @@
-# KeyCount Dashboard — Phase 3
+# Kikho Dashboard — Phase 3
+
+**Privacy Policy and Terms of Use (November 2026).** Public pages at `/privacy` and `/terms`, rendered by `components/legal/LegalPage.tsx` from typed content in `src/content/legal/` (`privacy.ts`, `terms.ts`). The "Last updated" date is `LEGAL_LAST_UPDATED` in `content/legal/meta.ts`. The product name, contact email and country come from `content/siteConfig.ts` (`PRODUCT_NAME`, `LEGAL_CONTACT_EMAIL`, `GOVERNING_COUNTRY`). The sign-up form has a required "I agree" checkbox, and Sign up stays disabled until it is ticked; `signup()` in `api.ts` sends `accept_terms`, which the backend requires. The footer has a Legal column, Settings links both pages under Delete account, and two privacy help articles link to `/privacy`. `vercel.json` already sends every path to `index.html`, so a direct visit or refresh works. When the policy changes, update `TermsVersion` in `backend/terms.go` together with the date.
+
+**Renamed from KeyCount (November 2026).** The site's main address is now `https://kikho.app`; the old `https://key-count.vercel.app` keeps serving it for now. Kept on purpose: the localStorage keys (`keycount_token`, `keycount_refresh_token`, `keycount_username`, `keycount_local_token`, `keycount:soundEnabled`), because renaming them would sign everyone out and forget saved settings. Browsers keep storage per address, so on `kikho.app` people sign in once. `VITE_API_URL` stays `https://keycount.onrender.com`. KeyCount 0.2.x apps only let the old address read per-key stats, so on any other address the Keys tab's "couldn't reach the app" notice adds a line telling KeyCount users to update. The download page accepts both `Kikho_v*` and `KeyCount_v*` installer names.
 
 The monkeytype-style web dashboard: a Today view (live stats, streak,
 per-app breakdown) and a History view (90-day chart + activity calendar
@@ -292,7 +296,7 @@ all. Per-key counts are local-only by design (see the "Privacy decision"
 section in `../ROADMAP.md`), so instead the browser fetches directly from
 a tiny server `agent.py` runs on `http://localhost:8787`, bound to this
 same machine only. The first time you open this tab you'll need to paste
-in an access code -- copy it from the KeyCount app's "Dashboard access code" section (or run `python3 ../agent.py --show-local-token` for the Python agent)
+in an access code -- copy it from the Kikho app's "Dashboard access code" section (or run `python3 ../agent.py --show-local-token` for the Python agent)
 -- after that it's remembered in your browser. If you open the dashboard
 on a machine with no agent running, this tab just shows nothing to fetch,
 by design.
@@ -1421,8 +1425,7 @@ folder. The block types are in `src/content/help/types.ts`. Text can use
 `**bold**`, `` `code` `` and `[label](/path)` links.
 
 **Settings.** `src/content/siteConfig.ts` holds the support email and the
-category list. The email is a placeholder (`support@chamoisly.com`) until
-the domain and a mailbox exist.
+category list. The support email is `chamoisly@gmail.com`.
 
 **Download page.** Under the two download cards there is now a setup
 guide of sections that open on click: system requirements, install on

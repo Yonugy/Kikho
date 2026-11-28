@@ -32,7 +32,7 @@ export default function ForgotPasswordPage() {
     return (
       <AuthCard title="Check your email">
         <p style={authNoteStyle}>
-          If <strong>{sentTo}</strong> has a KeyCount account, a link to choose a new password is on
+          If <strong>{sentTo}</strong> has a Kikho account, a link to choose a new password is on
           its way. It works once and expires in 1 hour.
         </p>
         <p style={{ ...authNoteStyle, fontSize: 13, color: "var(--text-muted)" }}>

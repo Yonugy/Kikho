@@ -27,6 +27,7 @@
 //     sounds much louder here purely from firing every 45ms, so this
 //     tier has to start well below the others to land at a comparable
 //     perceived loudness.
+// Old Kikho name kept on purpose, so a saved sound choice keeps working.
 const STORAGE_KEY = "keycount:soundEnabled";
 
 let audioCtx: AudioContext | null = null;

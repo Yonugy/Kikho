@@ -62,10 +62,10 @@ func TestMigrateFreshDatabase(t *testing.T) {
 	if err := Migrate(ctx, db); err != nil {
 		t.Fatalf("migrating an empty database: %v", err)
 	}
-	if got := appliedVersions(t, db); len(got) != 2 || got[0] != 1 || got[1] != 2 {
-		t.Fatalf("want versions [1 2] applied, got %v", got)
+	if got := appliedVersions(t, db); !sameVersions(got, allVersions) {
+		t.Fatalf("want versions %v applied, got %v", allVersions, got)
 	}
-	for _, col := range [][2]string{{"users", "email_verified_at"}, {"users", "sessions_valid_after"}, {"devices", "revoked_at"}, {"email_tokens", "token_hash"}} {
+	for _, col := range [][2]string{{"users", "email_verified_at"}, {"users", "sessions_valid_after"}, {"devices", "revoked_at"}, {"email_tokens", "token_hash"}, {"users", "terms_accepted_at"}, {"users", "terms_version"}} {
 		if !hasColumn(t, db, col[0], col[1]) {
 			t.Errorf("missing %s.%s after migrating", col[0], col[1])
 		}
@@ -75,7 +75,7 @@ func TestMigrateFreshDatabase(t *testing.T) {
 	if err := Migrate(ctx, db); err != nil {
 		t.Fatalf("second run should be a no-op: %v", err)
 	}
-	if got := appliedVersions(t, db); len(got) != 2 {
+	if got := appliedVersions(t, db); !sameVersions(got, allVersions) {
 		t.Fatalf("second run changed the history: %v", got)
 	}
 }
@@ -107,8 +107,8 @@ func TestMigrateAdoptsExistingDatabaseWithoutLosingData(t *testing.T) {
 	if err := Migrate(ctx, db); err != nil {
 		t.Fatalf("migrating an existing database: %v", err)
 	}
-	if got := appliedVersions(t, db); len(got) != 2 || got[0] != 1 || got[1] != 2 {
-		t.Fatalf("baseline should be recorded and migration 2 applied, got %v", got)
+	if got := appliedVersions(t, db); !sameVersions(got, allVersions) {
+		t.Fatalf("baseline should be recorded and migrations 2 and 3 applied, got %v", got)
 	}
 
 	var email, username string
@@ -129,6 +129,13 @@ func TestMigrateAdoptsExistingDatabaseWithoutLosingData(t *testing.T) {
 	}
 	if !verified {
 		t.Error("accounts that existed before the migration should count as verified")
+	}
+	var termsAt, termsVersion sql.NullString
+	if err := db.QueryRow(`SELECT terms_accepted_at::text, terms_version FROM users WHERE id = $1`, userID).Scan(&termsAt, &termsVersion); err != nil {
+		t.Fatal(err)
+	}
+	if termsAt.Valid || termsVersion.Valid {
+		t.Errorf("an existing user never accepted the terms, both columns should stay NULL, got %v %v", termsAt, termsVersion)
 	}
 	var devices int
 	if err := db.QueryRow(`SELECT count(*) FROM devices WHERE user_id = $1 AND revoked_at IS NULL`, userID).Scan(&devices); err != nil || devices != 1 {
@@ -223,5 +230,70 @@ func TestBaselineOnlyRecordsWithoutApplyingLaterMigrations(t *testing.T) {
 	}
 	if hasColumn(t, db, "users", "email_verified_at") {
 		t.Fatal("`migrate baseline` must not apply migration 2")
+	}
+}
+
+// Every migration in migrations/, in order. Update when adding one.
+var allVersions = []int64{1, 2, 3}
+
+func sameVersions(got, want []int64) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for i := range got {
+		if got[i] != want[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// The live database is at version 2 (accounts) when migration 3 ships.
+// Its users must keep everything and get NULL terms columns.
+func TestMigrationThreeOnADatabaseAtVersionTwo(t *testing.T) {
+	db := openTestDB(t)
+	wipeDB(t, db)
+	ctx := context.Background()
+
+	p, err := newMigrator(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 2); err != nil {
+		t.Fatalf("migrating to version 2: %v", err)
+	}
+	if hasColumn(t, db, "users", "terms_accepted_at") {
+		t.Fatal("version 2 should not have the terms columns yet")
+	}
+	var userID int64
+	if err := db.QueryRow(
+		`INSERT INTO users (email, username, password_hash, email_verified_at) VALUES ('live@example.com', 'live_user', 'x', now()) RETURNING id`,
+	).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Migrate(ctx, db); err != nil {
+		t.Fatalf("applying migration 3: %v", err)
+	}
+	if got := appliedVersions(t, db); !sameVersions(got, allVersions) {
+		t.Fatalf("want %v, got %v", allVersions, got)
+	}
+	var username string
+	var verified, termsSet bool
+	if err := db.QueryRow(
+		`SELECT username, email_verified_at IS NOT NULL, terms_accepted_at IS NOT NULL OR terms_version IS NOT NULL FROM users WHERE id = $1`, userID,
+	).Scan(&username, &verified, &termsSet); err != nil {
+		t.Fatal(err)
+	}
+	if username != "live_user" || !verified || termsSet {
+		t.Errorf("existing user changed: username=%q verified=%v terms set=%v", username, verified, termsSet)
+	}
+
+	// And it can be rolled back cleanly.
+	if _, err := p.Down(ctx); err != nil {
+		t.Fatalf("rolling back migration 3: %v", err)
+	}
+	if hasColumn(t, db, "users", "terms_accepted_at") || hasColumn(t, db, "users", "terms_version") {
+		t.Fatal("rolling back should remove the terms columns")
 	}
 }

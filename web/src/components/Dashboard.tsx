@@ -67,7 +67,7 @@ export default function Dashboard() {
           {/* The name doubles as a link back to the landing page. */}
           <h1 style={{ fontSize: 20, margin: 0 }}>
             <Link to="/" style={{ color: "inherit", textDecoration: "none" }}>
-              KeyCount
+              Kikho
             </Link>
           </h1>
           <div style={{ fontSize: 13, color: "var(--text-muted)" }}>

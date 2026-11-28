@@ -1,5 +1,6 @@
 //! The local API behind the dashboard's Keys tab. Same routes, same access
-//! code header and same CORS rules as agent.py's LocalKeysHandler.
+//! code header and same CORS rules as agent.py's LocalKeysHandler, plus the
+//! kikho.app addresses (agent.py, the legacy Python agent, was left as is).
 //!
 //! Bound to 127.0.0.1 only, never the network. On top of that, every request
 //! needs this device's random access code, so an unrelated web page in your
@@ -14,12 +15,16 @@ use std::time::Duration;
 use tiny_http::{Header, Method, Response, Server};
 
 pub const LOCAL_API_PORT: u16 = 8787;
-const PRODUCTION_DASHBOARD_ORIGIN: &str = "https://key-count.vercel.app";
+/// The hosted dashboard's addresses, matched exactly. kikho.app is the main
+/// address since the rename (0.3.0). key-count.vercel.app is the old one: it
+/// still serves the site, and KeyCount 0.2.x apps only accept that one.
+const PRODUCTION_DASHBOARD_ORIGINS: [&str; 3] =
+    ["https://kikho.app", "https://www.kikho.app", "https://key-count.vercel.app"];
 
 /// Only a browser page on this machine, or the hosted dashboard, may read
 /// the response. Never `*`.
 pub fn is_allowed_origin(origin: &str) -> bool {
-    if origin == PRODUCTION_DASHBOARD_ORIGIN {
+    if PRODUCTION_DASHBOARD_ORIGINS.contains(&origin) {
         return true;
     }
     let rest = match origin.strip_prefix("http://").or_else(|| origin.strip_prefix("https://")) {
@@ -144,8 +149,8 @@ impl KeysServer {
 }
 
 /// Starts the server on a background thread. `Err` carries a readable
-/// reason, usually that another KeyCount (or the Python agent) already holds
-/// the port.
+/// reason, usually that the old KeyCount app (or the Python agent) already
+/// holds the port.
 pub fn start(store: Arc<Store>, port: u16) -> Result<KeysServer, String> {
     let server = Server::http(("127.0.0.1", port)).map_err(|e| format!("port {port} is busy ({e})"))?;
     let token = store.local_token();
@@ -207,12 +212,14 @@ mod tests {
     }
 
     #[test]
-    fn origin_rules_match_the_python_agent() {
+    fn origin_rules() {
         for ok in [
             "http://localhost",
             "http://localhost:5173",
             "https://localhost:3000",
             "http://127.0.0.1:8787",
+            "https://kikho.app",
+            "https://www.kikho.app",
             "https://key-count.vercel.app",
         ] {
             assert!(is_allowed_origin(ok), "{ok} should be allowed");
@@ -228,6 +235,11 @@ mod tests {
             "http://localhost:",
             "ftp://localhost",
             "https://key-count.vercel.app/",
+            "http://kikho.app",
+            "https://kikho.app/",
+            "https://kikho.app.evil.com",
+            "https://evilkikho.app",
+            "https://app.kikho.app",
         ] {
             assert!(!is_allowed_origin(bad), "{bad:?} should be rejected");
         }
@@ -321,10 +333,15 @@ mod tests {
         let server = start(store.clone(), port).expect("should bind");
         let token = store.local_token();
 
-        let (status, hdrs, body) = http_get(port, "/local/keys?top=5", Some("https://key-count.vercel.app"), Some(&token), "GET");
+        let (status, hdrs, body) = http_get(port, "/local/keys?top=5", Some("https://kikho.app"), Some(&token), "GET");
+        assert_eq!(status, 200);
+        assert_eq!(header_of(&hdrs, "access-control-allow-origin"), Some("https://kikho.app"));
+        assert!(body.contains("\"key\":\"a\""));
+
+        // The old address keeps working during the move.
+        let (status, hdrs, _) = http_get(port, "/local/keys?top=5", Some("https://key-count.vercel.app"), Some(&token), "GET");
         assert_eq!(status, 200);
         assert_eq!(header_of(&hdrs, "access-control-allow-origin"), Some("https://key-count.vercel.app"));
-        assert!(body.contains("\"key\":\"a\""));
 
         let (status, hdrs, _) = http_get(port, "/local/keys", Some("https://evil.example"), Some(&token), "GET");
         assert_eq!(status, 200);

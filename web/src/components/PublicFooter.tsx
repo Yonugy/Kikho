@@ -11,12 +11,11 @@ import { getToken } from "../api";
 // GlobalClickSound.tsx give them the same nav hover/click sounds as the
 // header links, with no extra wiring.
 //
-// Only links that point somewhere real are listed. There is no contact
-// email, privacy policy or terms page yet, so none are shown. Add them to
-// PROJECT_LINKS (or a new column) once they exist.
+// Only links that point somewhere real are listed. The Privacy Policy and
+// Terms of Use (2026-11) have their own "Legal" column.
 // Project column removed for now. To bring it back, uncomment REPO_URL,
 // projectLinks and the second FooterColumn below.
-// const REPO_URL = "https://github.com/Yonugy/KeyCount";
+// const REPO_URL = "https://github.com/Yonugy/kikho";
 
 type FooterLinkItem = { label: string; to?: string; href?: string };
 
@@ -52,6 +51,10 @@ export default function PublicFooter({ variant = "auto" }: PublicFooterProps) {
     { label: "Help Center", to: "/help" },
     signedIn ? { label: "Go to dashboard", to: "/app" } : { label: "Sign in", to: "/login" },
   ];
+  const legalLinks: FooterLinkItem[] = [
+    { label: "Privacy Policy", to: "/privacy" },
+    { label: "Terms of Use", to: "/terms" },
+  ];
   // const projectLinks: FooterLinkItem[] = [
   //   { label: "GitHub", href: REPO_URL },
   //   { label: "Releases", href: `${REPO_URL}/releases` },
@@ -72,7 +75,7 @@ export default function PublicFooter({ variant = "auto" }: PublicFooterProps) {
         }}
       >
         <div style={{ gridColumn: "span 2", maxWidth: 360 }}>
-          <div style={{ color: colors.brand, fontSize: 18, fontWeight: 700 }}>KeyCount</div>
+          <div style={{ color: colors.brand, fontSize: 18, fontWeight: 700 }}>Kikho</div>
           <p style={{ color: colors.text, fontSize: 14, lineHeight: 1.55, margin: "8px 0 0" }}>
             Counts your keys and clicks. Never what you type.
           </p>
@@ -80,6 +83,7 @@ export default function PublicFooter({ variant = "auto" }: PublicFooterProps) {
 
         <nav aria-label="Footer" style={{ display: "contents" }}>
           <FooterColumn title="Product" links={productLinks} colors={colors} />
+          <FooterColumn title="Legal" links={legalLinks} colors={colors} />
           {/* <FooterColumn title="Project" links={projectLinks} colors={colors} /> */}
         </nav>
       </div>
@@ -98,7 +102,7 @@ export default function PublicFooter({ variant = "auto" }: PublicFooterProps) {
           color: colors.muted,
         }}
       >
-        <span>&copy; {new Date().getFullYear()} KeyCount</span>
+        <span>&copy; {new Date().getFullYear()} Kikho</span>
         <span>Local-first. What you type never leaves your computer.</span>
       </div>
     </footer>

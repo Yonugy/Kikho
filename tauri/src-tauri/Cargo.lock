@@ -2027,8 +2027,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycount-app"
-version = "0.2.2"
+name = "kikho-app"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "core-foundation",

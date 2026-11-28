@@ -100,7 +100,7 @@ func main() {
 		WriteTimeout: 10 * time.Second,
 	}
 
-	log.Printf("KeyCount backend listening on %s (allowed origins: %v, links point at %s, trusted proxy hops: %d)", addr, allowedOrigins, appURL, proxyHops)
+	log.Printf("Kikho backend listening on %s (allowed origins: %v, links point at %s, trusted proxy hops: %d)", addr, allowedOrigins, appURL, proxyHops)
 	if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func logRequests(next http.Handler) http.Handler {
 }
 
 // parseAllowedOrigins reads a comma-separated ALLOWED_ORIGINS env var
-// (e.g. "http://localhost:5173,https://keycount.example.com"), trimming
+// (e.g. "http://localhost:5173,https://kikho.app"), trimming
 // whitespace around each entry. Defaults to the Vite dev server's default
 // origin so local development keeps working with zero config, same as
 // DATABASE_URL/JWT_SECRET/ADDR's own env-var-with-a-sane-default pattern

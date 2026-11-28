@@ -16,7 +16,7 @@ export default {
       items: [
         "On the [sign-in page](/login), click **Forgot password?**",
         "Enter the email of your account and click **Send reset link**.",
-        "Open the email from KeyCount and click **Choose a new password**.",
+        "Open the email from Kikho and click **Choose a new password**.",
         "Enter the new password twice (8 to 72 characters) and click **Set new password**.",
         "Sign in with the new password.",
       ],
@@ -41,6 +41,6 @@ export default {
       ],
     },
     { type: "h", text: "After the reset" },
-    { type: "p", text: "Every browser is signed out, and KeyCount sends an email saying the password was changed. The KeyCount app on your computers keeps syncing without signing in again. Opening the link also confirms your email if it was not verified yet." },
+    { type: "p", text: "Every browser is signed out, and Kikho sends an email saying the password was changed. The Kikho app on your computers keeps syncing without signing in again. Opening the link also confirms your email if it was not verified yet." },
   ],
 } satisfies HelpArticle;

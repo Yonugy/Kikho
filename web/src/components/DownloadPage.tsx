@@ -10,7 +10,9 @@ type OS = "mac" | "windows";
 
 // Download page. The buttons point at the installers that
 // .github/workflows/release-tauri.yml attaches to each version tag:
-// KeyCount_v<version>.exe (Windows) and KeyCount_v<version>.dmg (macOS).
+// Kikho_v<version>.exe (Windows) and Kikho_v<version>.dmg (macOS). Releases
+// up to v0.2.x, from before the rename, are named KeyCount_v<version>, and the
+// patterns accept both so the page works whichever release is the latest.
 //
 // The file names contain the version, so GitHub's fixed
 // releases/latest/download/<name> link can't be used any more. Instead the
@@ -26,13 +28,15 @@ type OS = "mac" | "windows";
 // Layout: both installers side by side (Windows first), a short must-do
 // list under each, and the build-from-source steps tucked into a closed
 // <details> so they stay out of the way until someone asks for them.
-const REPO = "Yonugy/KeyCount";
+// Renamed from Yonugy/KeyCount. GitHub redirects the old name, but this should
+// match the real repo name.
+const REPO = "Yonugy/kikho";
 const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`;
 // No longer used: the button is disabled instead of falling back to this page.
 // const RELEASES_PAGE = `https://github.com/${REPO}/releases/latest`;
 const ASSET_PATTERN: Record<OS, RegExp> = {
-  mac: /^KeyCount_v.+\.dmg$/,
-  windows: /^KeyCount_v.+\.exe$/,
+  mac: /^(Kikho|KeyCount)_v.+\.dmg$/,
+  windows: /^(Kikho|KeyCount)_v.+\.exe$/,
 };
 
 // size and digest (added 2026-11) feed the "Verify your download"
@@ -59,9 +63,9 @@ const OS_INFO: Record<OS, { title: string; subtitle: string; installer: string; 
     subtitle: "Apple silicon and Intel",
     installer: "macOS installer",
     steps: [
-      "Open the .dmg and drag KeyCount into Applications.",
+      "Open the .dmg and drag Kikho into Applications.",
       "If macOS will not open it, see Install on macOS below.",
-      "Allow Input Monitoring for KeyCount, then click Restart KeyCount in its window.",
+      "Allow Input Monitoring for Kikho, then click Restart Kikho in its window.",
     ],
   },
 };
@@ -164,12 +168,12 @@ export default function DownloadPage() {
             <li>
               Clone the repo and build the app:
               <CodeBlock>
-                {"git clone https://github.com/Yonugy/KeyCount.git\ncd KeyCount/tauri/src-tauri\ncargo tauri build"}
+                {"git clone https://github.com/Yonugy/kikho.git\ncd kikho/tauri/src-tauri\ncargo tauri build"}
               </CodeBlock>
             </li>
             <li>
               Open the installer it creates in{" "}
-              <code>KeyCount/tauri/src-tauri/target/release/bundle</code> and
+              <code>kikho/tauri/src-tauri/target/release/bundle</code> and
               install it like the downloads above.
             </li>
             <li>
@@ -373,10 +377,10 @@ function VerifyDownload({ assets, loaded }: { assets: Partial<Record<OS, Asset>>
         blocks={[
           { type: "h", text: "Check it on Windows" },
           { type: "p", text: "Open **PowerShell** from the Start menu and run this, with your file's name:" },
-          { type: "code", text: `Get-FileHash "$env:USERPROFILE\\Downloads\\${win?.name ?? "KeyCount_vX.Y.Z.exe"}" -Algorithm SHA256` },
+          { type: "code", text: `Get-FileHash "$env:USERPROFILE\\Downloads\\${win?.name ?? "Kikho_vX.Y.Z.exe"}" -Algorithm SHA256` },
           { type: "h", text: "Check it on macOS" },
           { type: "p", text: "Open **Terminal** from Applications > Utilities and run this, with your file's name:" },
-          { type: "code", text: `shasum -a 256 ~/Downloads/${mac?.name ?? "KeyCount_vX.Y.Z.dmg"}` },
+          { type: "code", text: `shasum -a 256 ~/Downloads/${mac?.name ?? "Kikho_vX.Y.Z.dmg"}` },
           {
             type: "p",
             text: "Compare the long code it prints with the SHA-256 above. Capital letters do not matter. If they differ, delete the file and download it again from this page.",

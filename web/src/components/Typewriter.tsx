@@ -5,7 +5,7 @@ import { playKeySound } from "../lib/clickSound";
 // cursor (2026-09-16, phase 5 follow-up). Used for the landing hero's
 // headline -- since the product's whole pitch is "watch your typing add
 // up", having the headline type itself out ties the one animation on
-// the page directly to what KeyCount actually does, rather than being
+// the page directly to what Kikho actually does, rather than being
 // generic space decor. Each revealed character plays a soft key-tap
 // (added same day, via playKeySound -- gated by the same sound-on
 // preference as the button clicks, off by default).
@@ -49,7 +49,7 @@ export default function Typewriter({
           width: "0.5ch",
           marginLeft: 2,
           borderRight: "3px solid currentColor",
-          animation: reduceMotion ? "none" : "keycount-caret-blink 1s step-end infinite",
+          animation: reduceMotion ? "none" : "kikho-caret-blink 1s step-end infinite",
           opacity: reduceMotion ? 0 : 1,
         }}
       />

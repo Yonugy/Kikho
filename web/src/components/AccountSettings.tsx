@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   changeEmail,
@@ -42,6 +42,17 @@ export default function AccountSettings({ settings }: AccountSettingsProps) {
 
       <SectionTitle>Delete account</SectionTitle>
       <DeleteAccountCard username={settings.username} />
+
+      <div style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
+        What is stored and who can see it:{" "}
+        <Link to="/privacy" data-click-sound style={{ color: "var(--accent)" }}>
+          Privacy Policy
+        </Link>
+        {" · "}
+        <Link to="/terms" data-click-sound style={{ color: "var(--accent)" }}>
+          Terms of Use
+        </Link>
+      </div>
     </>
   );
 }
@@ -245,7 +256,7 @@ function PasswordCard() {
           style={inputStyle}
         />
         <Hint>
-          8 to 72 characters. Changing it signs you out of every other browser. The KeyCount app on your
+          8 to 72 characters. Changing it signs you out of every other browser. The Kikho app on your
           computers keeps syncing.
         </Hint>
         <div>
@@ -299,13 +310,13 @@ function DevicesCard() {
   return (
     <Card>
       <Hint>
-        Computers signed in with the KeyCount app. Removing one stops it uploading to your account. What it
+        Computers signed in with the Kikho app. Removing one stops it uploading to your account. What it
         already uploaded stays, and signing in again on that computer adds it back.
       </Hint>
       {devicesQuery.isLoading && <div style={{ color: "var(--text-muted)", fontSize: 13 }}>Loading...</div>}
       {devicesQuery.isError && <div style={{ color: "#e34948", fontSize: 13 }}>Couldn't load your devices.</div>}
       {devices && devices.length === 0 && (
-        <div style={{ color: "var(--text-muted)", fontSize: 13 }}>No devices yet. Sign in from the KeyCount app to add one.</div>
+        <div style={{ color: "var(--text-muted)", fontSize: 13 }}>No devices yet. Sign in from the Kikho app to add one.</div>
       )}
       {devices && devices.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column" }}>
@@ -389,7 +400,7 @@ function DeleteAccountCard({ username }: { username: string }) {
       <Hint>
         Permanently deletes your account and everything stored for it on our server: your counts and daily
         totals, streaks, devices, friends and friend requests, and every signed-in session. This cannot be
-        undone. Data the KeyCount app keeps on your own computers is not touched.
+        undone. Data the Kikho app keeps on your own computers is not touched.
       </Hint>
       {!open ? (
         <div>

@@ -1,4 +1,4 @@
-//! Talking to the KeyCount backend: sign in / sign up, register this
+//! Talking to the Kikho backend: sign in / sign up, register this
 //! device, and push unsynced minute-buckets. Same endpoints and payload
 //! shape as agent.py, so the Go backend needs no changes.
 //!
@@ -11,6 +11,11 @@ use serde_json::{json, Value};
 use std::time::Duration;
 
 /// Packaged builds sync to the hosted backend out of the box.
+// Kept on purpose after the rename to Kikho: every installed copy, old and
+// new, talks to this address. Move it only in a later release, after a new
+// address (for example api.kikho.app) has been added in Render and checked,
+// and never switch the old address off (backend/README.md, "Moving the
+// backend to its own domain").
 pub const DEFAULT_BACKEND_URL: &str = "https://keycount.onrender.com";
 
 pub struct HttpResponse {
@@ -116,7 +121,10 @@ pub fn register_device(
         if username.is_empty() {
             return Err("Choose a username for the new account.".into());
         }
-        ("/v1/auth/signup", json!({ "email": email, "username": username, "password": password }))
+        // accept_terms (Kikho 0.3.0): the window says that creating an
+        // account means agreeing to the Terms of Use and Privacy Policy,
+        // and the backend refuses a signup without it.
+        ("/v1/auth/signup", json!({ "email": email, "username": username, "password": password, "accept_terms": true }))
     };
 
     let resp = post_json(&format!("{backend_url}{path}"), &payload, None)
@@ -388,8 +396,11 @@ mod tests {
 
     #[test]
     fn unverified_email_is_a_reminder_not_an_error() {
-        let backend = start(|path, _| match path {
-            "/v1/auth/signup" => (201, json!({ "token": "jwt1", "username": "newbie", "email_verified": false })),
+        let backend = start(|path, body| match path {
+            "/v1/auth/signup" if body["accept_terms"] == json!(true) => {
+                (201, json!({ "token": "jwt1", "username": "newbie", "email_verified": false }))
+            }
+            "/v1/auth/signup" => (400, json!({ "error": "terms not accepted", "code": "terms_not_accepted" })),
             "/v1/agent/register-device" => (201, json!({ "device_token": "devtok1" })),
             _ => (404, json!({})),
         });

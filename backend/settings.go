@@ -144,7 +144,7 @@ const publicProfileActivityDays = 90
 // handlePublicProfile serves GET /v1/users/{username}/public-profile --
 // deliberately NO auth required, since the entire point of a "public"
 // profile is that it's reachable by a shareable link from someone who
-// isn't signed in (or even a KeyCount user) at all. Returns 404 both for
+// isn't signed in (or even a Kikho user) at all. Returns 404 both for
 // a username that doesn't exist and for one that exists but hasn't opted
 // into public_profile -- the same response either way, so a prober can't
 // use this endpoint to distinguish "no such user" from "exists but kept

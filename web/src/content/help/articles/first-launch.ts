@@ -5,7 +5,7 @@ export default {
   title: "Sign in and check it is counting",
   category: "getting-started",
   order: 3,
-  summary: "What the KeyCount window shows, how to sign in, and how to tell it is working.",
+  summary: "What the Kikho window shows, how to sign in, and how to tell it is working.",
   keywords: ["sign in", "first launch", "status", "counting", "today", "sync", "window", "create account"],
   related: ["counts-not-increasing", "stats-not-on-dashboard", "window-closed-still-running"],
   blocks: [
@@ -13,13 +13,13 @@ export default {
     {
       type: "steps",
       items: [
-        "In the KeyCount window, find the **Sign in** box.",
-        "Enter the email and password of your KeyCount account and click **Sign in**. No account yet? Click **Create an account**, choose a username, and click **Create account**.",
+        "In the Kikho window, find the **Sign in** box.",
+        "Enter the email and password of your Kikho account and click **Sign in**. No account yet? Click **Create an account**, choose a username, and click **Create account**.",
         "A green message says **Signed in as** your name and that syncing is on.",
       ],
     },
-    { type: "p", text: "Signing in links this computer to your account. KeyCount keeps a separate key for this computer and forgets your password, so changing your password later does not stop it syncing." },
-    { type: "note", text: "A new account starts with an unverified email. KeyCount still counts and syncs. See [My email is not verified](/help/email-not-verified)." },
+    { type: "p", text: "Signing in links this computer to your account. Kikho keeps a separate key for this computer and forgets your password, so changing your password later does not stop it syncing." },
+    { type: "note", text: "A new account starts with an unverified email. Kikho still counts and syncs. See [My email is not verified](/help/email-not-verified)." },
     { type: "h", text: "Check it is counting" },
     {
       type: "steps",
@@ -34,11 +34,11 @@ export default {
     {
       type: "steps",
       items: [
-        "KeyCount uploads your counts every 60 seconds. To upload straight away, click **Sync now** in the **Sync** box.",
+        "Kikho uploads your counts every 60 seconds. To upload straight away, click **Sync now** in the **Sync** box.",
         "When the Sync box says **Synced just now**, click **Open dashboard** (or **Copy link** to open it in another browser).",
         "Sign in on the website with the same account. Today's numbers appear on the Today tab.",
       ],
     },
-    { type: "p", text: "Closing the window does not stop KeyCount. It keeps counting from the tray or menu bar. See [I closed the window](/help/window-closed-still-running)." },
+    { type: "p", text: "Closing the window does not stop Kikho. It keeps counting from the tray or menu bar. See [I closed the window](/help/window-closed-still-running)." },
   ],
 } satisfies HelpArticle;

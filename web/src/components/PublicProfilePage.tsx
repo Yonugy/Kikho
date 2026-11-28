@@ -47,7 +47,7 @@ export default function PublicProfilePage({ username }: PublicProfilePageProps) 
     <div style={{ maxWidth: 720, margin: "0 auto", padding: "48px 32px" }}>
       <div style={{ marginBottom: 32 }}>
         <Link to={from ?? "/"} data-click-sound style={{ color: "var(--text-muted)", fontSize: 13, textDecoration: "none" }}>
-          &larr; {from ? "Back" : "KeyCount"}
+          &larr; {from ? "Back" : "Kikho"}
         </Link>
       </div>
 

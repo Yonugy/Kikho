@@ -1,4 +1,6 @@
-# KeyCount
+# Kikho
+
+Called KeyCount until November 2026. The website is now `https://kikho.app`. Some names keep the old spelling on purpose (the backend address `keycount.onrender.com`, the database, the Python agent and its `keycount.db`); see `backend/README.md` ("The rename to Kikho") and `tauri/README.md` ("Upgrading from KeyCount").
 
 A keystroke/activity tracker: a background agent that tracks your typing
 locally, a backend that syncs and stores it, and a monkeytype-style
@@ -21,11 +23,13 @@ of them starts the others automatically.
 
 ## Two agents, pick one
 
-KeyCount has two agent implementations. **Run only one at a time** — they
-share the same local SQLite file and schema (registration, token, and
-history carry over between them) and both bind `127.0.0.1:8787`, so
-running both at once double-counts your keystrokes and fights over that
-port.
+Kikho has two agent implementations. **Run only one at a time** — they
+use the same SQLite schema and both bind `127.0.0.1:8787`, so running
+both at once double-counts your keystrokes and fights over that port.
+The Python agent keeps its file in the old `KeyCount` data folder. The
+Tauri app (Kikho 0.3.0 and later) keeps its own in a `Kikho` folder and
+copies the `KeyCount` one across once, the first time it opens, so
+registration, token and history carry over.
 
 - **`agent.py` (Python)** — the original, most-tested agent. Runs in a
   terminal window, prints a live count. This is the one the rest of this
@@ -40,7 +44,7 @@ port.
   or Windows machine yet — treat it as the one to develop against, not
   yet the one to rely on day to day.
 
-If you just want KeyCount working reliably right now, use `agent.py`
+If you just want Kikho working reliably right now, use `agent.py`
 below. If you're working on the agent itself, use the Tauri one.
 
 ## Running everything (first time)
@@ -59,7 +63,7 @@ go mod tidy                   # first time only
 go run .
 ```
 
-Leave this running. You should see `KeyCount backend listening on :8080`.
+Leave this running. You should see `Kikho backend listening on :8080`.
 Full Postgres setup steps are in `backend/README.md` if you haven't
 created the database yet.
 
@@ -128,7 +132,8 @@ work, and open the dashboard whenever you want to look at it.
   agent via its own per-OS listeners — see `tauri/README.md`).
 - **Never logs actual key characters** — only counts, coarse categories
   (letter / digit / symbol / modifier / backspace / enter), and timing.
-- Buckets events per minute into a local SQLite DB (`keycount.db`).
+- Buckets events per minute into a local SQLite DB (`kikho.db` for the
+  Tauri app, `keycount.db` for the Python agent).
 - Detects idle periods (default 60s of no input) and opens/closes
   `sessions` rows accordingly.
 - Best-effort foreground-app detection, so the dashboard can break totals
@@ -143,13 +148,14 @@ Installers are built by `.github/workflows/release-tauri.yml` whenever a
 version tag is pushed:
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
-It attaches `KeyCount_v0.2.0.exe` (Windows) and `KeyCount_v0.2.0.dmg`
+It attaches `Kikho_v0.3.0.exe` (Windows) and `Kikho_v0.3.0.dmg`
 (macOS, Apple silicon and Intel) to a pre-release on the
-[Releases page](https://github.com/Yonugy/KeyCount/releases). Untick
+[Releases page](https://github.com/Yonugy/kikho/releases). Releases up
+to v0.2.x are named `KeyCount_v...` and stay as they are. Untick
 "pre-release" on GitHub once it has been tested to make it the latest
 release. You can also run the workflow by hand from the Actions tab,
 which builds the installers without creating a release.
@@ -181,7 +187,7 @@ instead, use `cargo tauri build` from `tauri/src-tauri/`.
 
 **Either agent, on macOS:** the first run will prompt for **Accessibility**
 and/or **Input Monitoring** permission (for your terminal/VS Code with the
-Python agent, or for the KeyCount app itself with the Tauri agent) —
+Python agent, or for the Kikho app itself with the Tauri agent) —
 required for the global input hook to work. After granting Input
 Monitoring for the Tauri agent, quit and reopen it.
 
@@ -208,7 +214,7 @@ letter/digit/symbol categories the base design doc calls for.
 This is a deliberate exception to the design doc's default stance ("never
 store which key was pressed"), so it comes with extra guardrails:
 
-- Stored in its own `key_counts` table in `keycount.db`, separate from
+- Stored in its own `key_counts` table in the local database, separate from
   `events_buffer`.
 - **Local-only.** It is never marked `synced`, never part of the sync
   schema, and must not be wired into the ingest job.
@@ -251,7 +257,7 @@ just won't have anything to show.
 Covered above in "Running everything," but in short: `python3 agent.py
 --register` (or the Tauri agent's sign-in window) links this machine once
 (asks for email/password, saves a device token — never your password —
-in `keycount.db`). The Python agent targets `http://localhost:8080` by
+in the local database). The Python agent targets `http://localhost:8080` by
 default; pass `--url` to point elsewhere.
 
 Once registered, the Python agent auto-syncs every 60 seconds (change

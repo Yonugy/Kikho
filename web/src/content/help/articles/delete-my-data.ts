@@ -23,13 +23,13 @@ export default {
     },
     { type: "p", text: "This removes your account, every count and daily total, your streaks, your devices, your friends and friend requests, and every signed-in session. It cannot be undone. Your email and username become free to use again." },
     { type: "h", text: "Delete what is on a computer" },
-    { type: "p", text: "Each computer keeps its counts in a file named `keycount.db`. Deleting your account does not touch it. To remove it, quit KeyCount, uninstall it, and delete the data folder. The steps and folder paths are in [Start at login, quit and uninstall](/help/start-quit-uninstall)." },
+    { type: "p", text: "Each computer keeps its counts in a file named `kikho.db` (`keycount.db` for the older KeyCount app). Deleting your account does not touch it. To remove it, quit Kikho, uninstall it, and delete the data folder. The steps and folder paths are in [Start at login, quit and uninstall](/help/start-quit-uninstall)." },
     { type: "h", text: "Smaller steps" },
     {
       type: "list",
       items: [
         "**Stop one computer uploading:** on the website, open **Settings > Devices** and remove that computer. What it already uploaded stays.",
-        "**Stop uploading but keep counting:** in the KeyCount app, sign out from the **Account** box. Counts stay on the computer and upload again if you sign back in.",
+        "**Stop uploading but keep counting:** in the Kikho app, sign out from the **Account** box. Counts stay on the computer and upload again if you sign back in.",
         "**Hide your public profile:** untick **Make my profile public** in the website's Settings.",
       ],
     },

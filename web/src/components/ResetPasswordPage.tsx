@@ -53,7 +53,7 @@ export default function ResetPasswordPage() {
     return (
       <AuthCard title="Password changed">
         <p style={authNoteStyle}>
-          Your new password is set and every browser was signed out. The KeyCount app on your
+          Your new password is set and every browser was signed out. The Kikho app on your
           computers keeps syncing as before.
         </p>
         <Link to="/login" style={authButtonStyle} data-click-sound>

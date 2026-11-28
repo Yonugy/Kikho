@@ -1,9 +1,11 @@
-// Thin fetch wrapper around the KeyCount Go backend (see ../backend).
+// Thin fetch wrapper around the Kikho Go backend (see ../backend).
 // No axios/etc -- the API surface is small enough that plain fetch is
 // simpler and has zero extra dependencies.
 
 export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
+// The storage keys keep the old Kikho names on purpose: renaming them
+// would sign everyone out of the website.
 const TOKEN_KEY = "keycount_token";
 const REFRESH_TOKEN_KEY = "keycount_refresh_token";
 const USERNAME_KEY = "keycount_username";
@@ -290,10 +292,13 @@ export function login(email: string, password: string) {
   });
 }
 
-export function signup(email: string, username: string, password: string) {
+// accept_terms (2026-11): the backend refuses a signup without it and
+// records when, and which version, the terms were accepted. The signup
+// form only lets this be sent once the box is ticked.
+export function signup(email: string, username: string, password: string, acceptTerms: boolean) {
   return request<AuthResponse>("/v1/auth/signup", {
     method: "POST",
-    body: JSON.stringify({ email, username, password }),
+    body: JSON.stringify({ email, username, password, accept_terms: acceptTerms }),
   });
 }
 

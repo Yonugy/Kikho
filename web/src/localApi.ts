@@ -4,6 +4,7 @@
 // port, never the backend, and the browser making this request has to be
 // running on the same computer as the agent for it to work at all.
 
+// Old Kikho name kept on purpose, so a saved access code keeps working.
 const LOCAL_TOKEN_KEY = "keycount_local_token";
 const LOCAL_API_BASE = "http://localhost:8787";
 
@@ -73,7 +74,7 @@ async function localGet(path: string): Promise<unknown> {
     // is, but on a different computer than the one viewing the dashboard).
     throw new LocalApiError(
       "unreachable",
-      "Couldn't reach a local KeyCount agent on this device.",
+      "Couldn't reach a local Kikho agent on this device.",
     );
   }
 

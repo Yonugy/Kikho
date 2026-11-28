@@ -24,7 +24,7 @@ export default function ContactBlock() {
         <a href={`mailto:${SUPPORT_EMAIL}`} data-click-sound style={{ color: "var(--accent)" }}>
           {SUPPORT_EMAIL}
         </a>
-        . Say which system you use (Windows or macOS), what you tried, and what the KeyCount window shows.
+        . Say which system you use (Windows or macOS), what you tried, and what the Kikho window shows.
         Never send your password.
       </p>
     </section>

@@ -1,4 +1,6 @@
-# KeyCount Backend
+# Kikho Backend
+
+The project was called KeyCount until November 2026. The Render service and its address (`keycount.onrender.com`), the database, its tables and the environment variable names keep the old name on purpose. See "The rename to Kikho" below.
 
 A small Go API: accounts, device registration, and ingest for the data
 the desktop agent collects locally. Written against the stdlib `net/http`
@@ -23,7 +25,7 @@ Where to look:
 | Method | Path                        | Auth               | What it does |
 |---|---|---|---|
 | GET  | `/v1/healthz`                | none               | Liveness check |
-| POST | `/v1/auth/signup`            | none               | Body `{email, username, password}`. Creates an unverified account, emails a verification link, and returns an access token, a refresh token and `email_verified: false`. Limited to 5 per hour per network address. |
+| POST | `/v1/auth/signup`            | none               | Body `{email, username, password, accept_terms}`. `accept_terms` must be `true` (see "Terms of Use and Privacy Policy"). Creates an unverified account, records when and which version of the terms was accepted, emails a verification link, and returns an access token, a refresh token and `email_verified: false`. Limited to 5 per hour per network address. |
 | POST | `/v1/auth/login`              | none               | Body `{email, password}`. Returns an access token, a refresh token and `email_verified`. Same 401 for an unknown email and a wrong password. Limited per address and per email. |
 | POST | `/v1/auth/forgot-password`    | none               | Body `{email}`. Always answers 200 with the same body whether or not the email has an account. Emails a reset link if it does. Added 2026-11. |
 | POST | `/v1/auth/reset-password`     | none (link token in body) | Body `{token, new_password}`. Sets the password, signs the user out everywhere and marks the email verified. The link works once. Added 2026-11. |
@@ -129,6 +131,7 @@ This is why a password change does not interrupt tracking. The app is not using 
 | Types an email with no `@` or with spaces | Nothing is created | "Enter a valid email address." | 400 `validation` |
 | Picks a username that is too short, too long or has other characters | Nothing is created | "Username must be 3 to 30 characters: letters, numbers, dot, underscore or hyphen." | 400 `validation` |
 | Picks a password shorter than 8 or longer than 72 characters | Nothing is created | "Password must be 8 to 72 characters." | 400 `validation` |
+| Leaves the terms box unticked, or signs up from KeyCount 0.2.x or the Python agent, which do not send `accept_terms` | Nothing is created and no signup attempt is used up | "To create an account, accept the Terms of Use and Privacy Policy. Sign up on the website at APP_URL/login, or update the desktop app. Signing in to an existing account works as before." The website never sends this request, because its button stays disabled until the box is ticked. | 400 `terms_not_accepted` |
 | Uses an email or username that is taken | Nothing is created | "That email or username is already in use." | 409 `conflict` |
 | Signs up a sixth time from one network within an hour | Nothing is created | "Too many attempts. Try again in N minutes." | 429 `rate_limited` |
 | Signs up while the email provider is down | The account is still created and signed in. The failure is written to the server log. | The dashboard and banner as normal. "Resend link" sends another. | 201 |
@@ -163,7 +166,7 @@ When the browser is signed out this way the open page stops loading data. The si
 
 | What the person does | What happens | What they see | Status and code |
 |---|---|---|---|
-| Asks for a reset link for an email that has an account | A link is emailed. It works once and lasts 1 hour. | "If that email has a KeyCount account, a reset link is on its way." | 200 |
+| Asks for a reset link for an email that has an account | A link is emailed. It works once and lasts 1 hour. | "If that email has a Kikho account, a reset link is on its way." | 200 |
 | Asks for a reset link for an email with no account | Nothing is sent | The identical message | 200 |
 | Asks more than 3 times for one email within an hour | Refused, in the same way whether or not the email has an account | "Too many attempts. Try again in N minutes." | 429 `rate_limited` |
 | Asks a second time before using the first link | A new link is sent and the first one stops working | Same as the first row | 200 |
@@ -357,6 +360,7 @@ Added 2026-11. The schema used to be one block of `CREATE TABLE IF NOT EXISTS` t
 |---|---|
 | `00001_baseline.sql` | The schema exactly as the old code created it |
 | `00002_accounts.sql` | Lowercase emails, email verification, session ending, device removal, the `email_tokens` table |
+| `00003_terms.sql` | `terms_accepted_at` and `terms_version` on `users`, both empty for existing accounts |
 
 **When they run.** On every server start, before it accepts requests. If a migration fails the server does not start. Each migration runs inside one transaction, so a failure leaves nothing half done.
 
@@ -400,9 +404,9 @@ Each uses `DATABASE_URL`, so it can be pointed at any database from your own mac
 | `EMAIL_PROVIDER` | no | `console` | `console` or `brevo` |
 | `BREVO_API_KEY` | with `brevo` | none | Brevo API key. Secret. |
 | `EMAIL_FROM` | with `brevo` | none | Sender address confirmed in Brevo |
-| `EMAIL_FROM_NAME` | no | `KeyCount` | Sender display name |
+| `EMAIL_FROM_NAME` | no | `Kikho` | Sender display name |
 | `TRUSTED_PROXY_HOPS` | no | `0` | See "Attempt limits". `3` on Render. |
-| `LOG_CLIENT_IP` | no | off | Set to `1` to log how the network address was chosen. For a one-time check only. |
+| `LOG_CLIENT_IP` | no | off | Set to `1` to log how the network address was chosen. Any other value, such as `0`, is off. For a one-time check only. |
 | `TEST_DATABASE_URL` | tests only | none | A database whose name ends in `_test`. The tests erase it. |
 
 ## Third-party setup
@@ -430,6 +434,51 @@ Steps on other websites for this release. Menu names may differ slightly from wh
 3. Sign in once. Find the `client-ip check` line and confirm the chosen address is your own public address. Then remove `LOG_CLIENT_IP`.
 4. Vercel needs no new settings. Confirm its deploy finished.
 5. On the live site, sign up with a test email, verify it, reset the password, change the email, remove a device and delete the test account. Check the spam folder.
+
+## Terms of Use and Privacy Policy
+
+Added 2026-11. The website has a Privacy Policy at `/privacy` and Terms of Use at `/terms` (text in `web/src/content/legal/`).
+
+- **Signup** must send `"accept_terms": true`. The server stores the time in `terms_accepted_at` and the constant `TermsVersion` from `terms.go` in `terms_version`. Without it the answer is 400 `terms_not_accepted` and nothing is created.
+- **Who sends it.** The website, once its checkbox is ticked. Kikho 0.3.0 and later, whose sign-up form says that creating an account means agreeing. KeyCount 0.2.x and the Python agent do not send it, so creating an account from them is refused with a sentence that points to the website. Signing in from any version works as before.
+- **Existing accounts** keep both columns empty and are never blocked.
+- **A new version of the terms.** Change `TermsVersion` and `LEGAL_LAST_UPDATED` in `web/src/content/legal/meta.ts` together. New signups then record the new version. Existing users are not asked again: nothing in the code does that yet.
+
+## The rename to Kikho
+
+The product was renamed from KeyCount to Kikho in November 2026, with the website moving to `https://kikho.app`. The backend changed only its wording: email subjects and text, the default sender name and log lines.
+
+**Kept on purpose**
+
+- The address `https://keycount.onrender.com`. Every installed desktop app, KeyCount 0.2.x and Kikho 0.3.0 alike, sends its counts there.
+- The database, its tables and every environment variable name.
+- Sign-in tokens. Nobody is signed out by the rename. Browsers keep sign-ins per website address, so on `kikho.app` each person signs in once, while the old address keeps them signed in.
+- The Go module and binary name `keycount-backend`, so Render's build and start commands keep working.
+
+**Values on Render after the rename**
+
+| Variable | Value |
+|---|---|
+| `APP_URL` | `https://kikho.app` |
+| `ALLOWED_ORIGINS` | `https://kikho.app,https://www.kikho.app,https://key-count.vercel.app` |
+| `EMAIL_FROM` | `noreply@kikho.app`, confirmed as a sender in Brevo |
+| `EMAIL_FROM_NAME` | `Kikho` |
+| `TRUSTED_PROXY_HOPS` | `3`, unchanged |
+| `LOG_CLIENT_IP` | `0` or unset |
+
+`https://key-count.vercel.app` stays in `ALLOWED_ORIGINS` while the old website address still serves the site. KeyCount 0.2.x apps only let that address read per-key stats, so it is kept until most people run Kikho. `https://www.kikho.app` is only needed if `www` serves the site instead of redirecting to `kikho.app`. It does no harm either way.
+
+### Moving the backend to its own domain
+
+Not done yet. If the backend later gets an address such as `api.kikho.app`, do it in this order:
+
+1. Render, backend service, **Settings**, **Custom Domains**: add `api.kikho.app`.
+2. Where the DNS for `kikho.app` is managed, add the record Render shows, normally a CNAME named `api` pointing at `keycount.onrender.com`.
+3. Wait until Render shows the domain as verified with a certificate. Open `https://api.kikho.app/v1/healthz` to check it answers.
+4. Set `LOG_CLIENT_IP=1`, sign in through the new address and check the `client-ip check` line, because the proxy chain can differ on a custom domain. Adjust `TRUSTED_PROXY_HOPS` if needed, then set `LOG_CLIENT_IP` back to `0`.
+5. Vercel: set `VITE_API_URL=https://api.kikho.app` and redeploy the website.
+6. Never turn off the `onrender.com` address in Render. Both addresses reach the same service, so installed apps keep working without any change.
+7. Only after the new address has worked for a while, change `DEFAULT_BACKEND_URL` in `tauri/src-tauri/src/sync.rs` and release a new app version. Apps move over as people update, without signing in again.
 
 ## Tests
 
@@ -488,6 +537,8 @@ One row per account.
 | `public_profile` | boolean | whether the opt-in public profile page is on |
 | `email_verified_at` | timestamp, nullable | when the email was verified. Empty means not verified. Accounts that existed before 2026-11 were filled in with their sign-up time. |
 | `sessions_valid_after` | timestamp | access tokens issued before this moment are refused. Moved forward by a password reset or change. |
+| `terms_accepted_at` | timestamp, nullable | when the Terms of Use and Privacy Policy were accepted at signup. Empty for accounts made before 2026-11-26. |
+| `terms_version` | text, nullable | which version was accepted, the value of `TermsVersion` in `terms.go` at the time |
 
 ### `devices`
 One row per machine you've registered with `agent.py --register`.
@@ -743,7 +794,7 @@ and rank numbers with a seeded second user.
 brew install postgresql@16
 brew services start postgresql@16
 
-# create a role + database for KeyCount
+# create a role + database for Kikho
 createuser keycount --pwprompt      # set the password to "keycount", or your own
 createdb keycount --owner=keycount
 ```
@@ -788,7 +839,7 @@ You should see lines like:
 ```
 migrations: database is at version 2
 email: EMAIL_PROVIDER is console, so emails are printed to this log and NOT sent. Set EMAIL_PROVIDER=brevo for real sending.
-KeyCount backend listening on :8080 (...)
+Kikho backend listening on :8080 (...)
 ```
 
 With the console provider, the verification and reset links appear in
@@ -799,7 +850,7 @@ this log, ready to copy into a browser.
 ```bash
 # sign up, capture the token (username needs at least 3 characters)
 curl -s -X POST localhost:8080/v1/auth/signup -H "Content-Type: application/json" \
-  -d '{"email":"you@example.com","username":"you","password":"a-real-password"}'
+  -d '{"email":"you@example.com","username":"you","password":"a-real-password","accept_terms":true}'
 
 # register a device, capture the device_token
 curl -s -X POST localhost:8080/v1/agent/register-device \

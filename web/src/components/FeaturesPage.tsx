@@ -13,7 +13,7 @@ export default function FeaturesPage() {
 
       <main style={{ maxWidth: 824, width: "100%", boxSizing: "border-box", alignSelf: "center", padding: "24px 32px 64px" }}>
         <h1 style={{ fontSize: 30, margin: "0 0 12px", color: "var(--text-primary)" }}>
-          What KeyCount does
+          What Kikho does
         </h1>
         <p style={{ fontSize: 15, margin: "0 0 40px", color: "var(--text-secondary)", lineHeight: 1.6 }}>
           Three pieces working together: a small background agent on your

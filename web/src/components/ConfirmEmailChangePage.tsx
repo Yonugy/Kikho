@@ -32,7 +32,7 @@ export default function ConfirmEmailChangePage() {
     return (
       <AuthCard title="Email changed">
         <p style={authNoteStyle}>
-          Your KeyCount email is now <strong>{newEmail}</strong>. Use it the next time you sign in.
+          Your Kikho email is now <strong>{newEmail}</strong>. Use it the next time you sign in.
           Your old address no longer works for signing in.
         </p>
         <Link to={next.to} style={authButtonStyle} data-click-sound>

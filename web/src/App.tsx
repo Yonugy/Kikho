@@ -13,6 +13,7 @@ import FeaturesPage from "./components/FeaturesPage";
 import DownloadPage from "./components/DownloadPage";
 import HelpCenterPage from "./components/help/HelpCenterPage";
 import HelpArticlePage from "./components/help/HelpArticlePage";
+import { PrivacyPage, TermsPage } from "./components/legal/LegalPage";
 import GlobalClickSound from "./components/GlobalClickSound";
 
 // Routing phase 2 (2026-09-13): "/" is now the real landing page, not
@@ -44,6 +45,8 @@ export default function App() {
         {/* Help Center (2026-11). Articles live in content/help/articles. */}
         <Route path="/help" element={<HelpCenterPage />} />
         <Route path="/help/:slug" element={<HelpArticlePage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
         <Route path="/login" element={<LoginRoute />} />
         {/* Account pages (2026-11). All four work with nobody signed in:
             the last three are opened from an emailed link, often on a
@@ -71,11 +74,20 @@ export default function App() {
 // real page load, so the browser keeps the old scroll position (clicking
 // Features or Download from the footer left you at the bottom of the new
 // page). Jump back to the top whenever the path changes.
+// A link with a #hash (such as /help#cat-troubleshooting from an article's
+// breadcrumb) jumps to that element instead of the top of the page.
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+      if (target) {
+        target.scrollIntoView();
+        return;
+      }
+    }
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [pathname, hash]);
   return null;
 }
 

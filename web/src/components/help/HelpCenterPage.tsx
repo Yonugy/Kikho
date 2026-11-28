@@ -21,7 +21,7 @@ export default function HelpCenterPage() {
       <main style={mainStyle}>
         <h1 style={{ fontSize: 30, margin: "0 0 8px", color: "var(--text-primary)" }}>Help Center</h1>
         <p style={{ fontSize: 15, margin: "0 0 24px", color: "var(--text-secondary)", lineHeight: 1.55 }}>
-          Installing, getting KeyCount counting, your data and your account.
+          Installing, getting Kikho counting, your data and your account.
         </p>
 
         <label htmlFor="help-search" style={visuallyHidden}>
@@ -133,6 +133,8 @@ const sectionTitleStyle: React.CSSProperties = {
   color: "var(--text-muted)",
   fontWeight: 600,
   margin: "0 0 10px",
+  // Room above the heading when a link jumps straight to it (/help#cat-...).
+  scrollMarginTop: 24,
 };
 
 const visuallyHidden: React.CSSProperties = {

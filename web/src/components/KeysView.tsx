@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import {
   fetchLocalKeys,
   fetchLocalApps,
@@ -113,11 +114,11 @@ export default function KeysView() {
       <div style={{ maxWidth: 440 }}>
         <p style={{ color: "var(--text-secondary)", fontSize: 14, lineHeight: 1.6, margin: "0 0 12px" }}>
           Per-key stats never leave your computer, so this tab talks
-          directly to the KeyCount app running on <em>this</em> computer
+          directly to the Kikho app running on <em>this</em> computer
           -- not the backend.
         </p>
         <p style={{ color: "var(--text-secondary)", fontSize: 14, lineHeight: 1.6, margin: "0 0 16px" }}>
-          To connect, open the KeyCount app, copy the code under
+          To connect, open the Kikho app, copy the code under
           {" "}<strong>Dashboard access code</strong>, and paste it below.
         </p>
         <form onSubmit={handleConnect} style={{ display: "flex", gap: 8 }}>
@@ -344,23 +345,43 @@ export default function KeysView() {
   );
 }
 
+// KeyCount 0.2.x apps (before the rename to Kikho) only let the old
+// address read per-key stats, so on kikho.app the Keys tab can't reach them
+// and looks exactly like "app not running". The notice below says so and
+// points to the update. Not shown on the old address, where they still work.
+const OLD_SITE = "key-count.vercel.app";
+const onOldAddress = typeof window !== "undefined" && window.location.hostname === OLD_SITE;
+
 // Shared by List/Keyboard/By app -- all three read from the local agent
 // over the same token, so they can all fail the same three ways.
 function LocalApiErrorNotice({ error, onForget }: { error: LocalApiError | null; onForget: () => void }) {
   if (error?.kind === "unreachable") {
     return (
       <div style={{ color: "var(--text-muted)", fontSize: 14, lineHeight: 1.6 }}>
-        Couldn't reach the KeyCount app on this device. This tab only
-        works while the KeyCount app is running on the same computer
-        you're viewing this from -- it won't show another device's stats,
-        on purpose.
+        <p style={{ margin: 0 }}>
+          Couldn't reach the Kikho app on this device. This tab only
+          works while the Kikho app is running on the same computer
+          you're viewing this from -- it won't show another device's stats,
+          on purpose.
+        </p>
+        {!onOldAddress && (
+          <p style={{ margin: "10px 0 0" }}>
+            Still using the old KeyCount app (version 0.2 or older)? It only
+            connects to the Keys tab at {OLD_SITE}. Update to Kikho from
+            the{" "}
+            <Link to="/download" data-click-sound style={{ color: "var(--accent)" }}>
+              Download page
+            </Link>
+            .
+          </p>
+        )}
       </div>
     );
   }
   if (error?.kind === "unauthorized") {
     return (
       <div style={{ color: "#e34948", fontSize: 14, lineHeight: 1.6 }}>
-        That code doesn't match this device's KeyCount app. Copy it again
+        That code doesn't match this device's Kikho app. Copy it again
         from the app's Dashboard access code section, or{" "}
         <button
           onClick={onForget}

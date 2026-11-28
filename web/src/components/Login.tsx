@@ -25,8 +25,14 @@ export default function Login({ onAuthed }: LoginProps) {
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  // Terms of Use and Privacy Policy (2026-11): signup only, required.
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // Sign up stays disabled until the terms box is ticked. Sign in never
+  // asks for it.
+  const submitBlocked = loading || (mode === "signup" && !acceptTerms);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -36,7 +42,7 @@ export default function Login({ onAuthed }: LoginProps) {
       const resp =
         mode === "login"
           ? await login(email, password)
-          : await signup(email, username, password);
+          : await signup(email, username, password, acceptTerms);
       onAuthed(resp.token, resp.refresh_token, resp.username);
     } catch (err) {
       setError(authErrorText(err));
@@ -68,7 +74,7 @@ export default function Login({ onAuthed }: LoginProps) {
         }}
       >
         <h1 style={{ fontSize: 22, margin: 0, color: "var(--text-primary)" }}>
-          KeyCount
+          Kikho
         </h1>
         <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 14 }}>
           {mode === "login" ? "Sign in to your dashboard" : "Create an account"}
@@ -115,11 +121,37 @@ export default function Login({ onAuthed }: LoginProps) {
           </div>
         )}
 
+        {mode === "signup" && (
+          <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.45 }}>
+            <input
+              type="checkbox"
+              checked={acceptTerms}
+              onChange={(e) => setAcceptTerms(e.target.checked)}
+              required
+              style={{ marginTop: 2, accentColor: "var(--accent)" }}
+            />
+            <span>
+              I agree to the{" "}
+              <Link to="/terms" target="_blank" rel="noopener noreferrer" data-click-sound style={{ color: "var(--accent)" }}>
+                Terms of Use
+              </Link>{" "}
+              and{" "}
+              <Link to="/privacy" target="_blank" rel="noopener noreferrer" data-click-sound style={{ color: "var(--accent)" }}>
+                Privacy Policy
+              </Link>
+            </span>
+          </label>
+        )}
+
         {error && (
           <div style={{ color: "#e34948", fontSize: 13 }}>{error}</div>
         )}
 
-        <button type="submit" disabled={loading} style={buttonStyle}>
+        <button
+          type="submit"
+          disabled={submitBlocked}
+          style={{ ...buttonStyle, opacity: submitBlocked ? 0.5 : 1, cursor: submitBlocked ? "not-allowed" : "pointer" }}
+        >
           {loading ? "..." : mode === "login" ? "Sign in" : "Sign up"}
         </button>
 

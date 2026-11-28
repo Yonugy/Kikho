@@ -176,7 +176,7 @@ nav a:active {
    follow-up). Plain on/off blink -- Typewriter.tsx itself skips this
    animation entirely under prefers-reduced-motion, so this keyframe is
    only ever applied for visitors who haven't asked for reduced motion. */
-@keyframes keycount-caret-blink {
+@keyframes kikho-caret-blink {
   0%, 50% {
     opacity: 1;
   }

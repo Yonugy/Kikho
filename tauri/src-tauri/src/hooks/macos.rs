@@ -44,11 +44,11 @@ fn modifier_flag(code: u16) -> Option<CGEventFlags> {
     }
 }
 
-const PERMISSION_HELP: &str = "KeyCount needs Input Monitoring to count keys. Open Input Monitoring settings and switch \
-KeyCount on. If it is already on, select KeyCount, remove it with the minus button, then reopen KeyCount and allow it \
-again. Each new version of KeyCount needs this once.";
+const PERMISSION_HELP: &str = "Kikho needs Input Monitoring to count keys. Open Input Monitoring settings and switch \
+Kikho on. If it is already on, select Kikho, remove it with the minus button, then reopen Kikho and allow it \
+again. Each new version of Kikho needs this once.";
 
-const RESTART_HELP: &str = "Input Monitoring is allowed. Restart KeyCount so macOS starts sending it your keystrokes.";
+const RESTART_HELP: &str = "Input Monitoring is allowed. Restart Kikho so macOS starts sending it your keystrokes.";
 
 fn has_access() -> bool {
     unsafe { CGPreflightListenEventAccess() }
@@ -68,7 +68,7 @@ fn tap_status(allowed: bool, allowed_at_start: bool, key_seen: bool) -> HookStat
 
 /// Blocks forever on the calling thread (it runs a CFRunLoop).
 pub fn run(sink: Arc<dyn Sink>, report: Report) {
-    // Shows the system prompt the first time and adds KeyCount to the list.
+    // Shows the system prompt the first time and adds Kikho to the list.
     let mut allowed = has_access();
     if !allowed {
         allowed = unsafe { CGRequestListenEventAccess() };

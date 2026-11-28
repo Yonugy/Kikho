@@ -39,7 +39,7 @@ export default function AuthCard({ title, children }: AuthCardProps) {
         }}
       >
         <Link to="/" style={{ color: "var(--text-muted)", fontSize: 13, textDecoration: "none" }} data-click-sound>
-          KeyCount
+          Kikho
         </Link>
         <h1 style={{ fontSize: 22, margin: 0, color: "var(--text-primary)" }}>{title}</h1>
         {children}

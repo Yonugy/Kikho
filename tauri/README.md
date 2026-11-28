@@ -1,8 +1,10 @@
-# KeyCount (Tauri agent)
+# Kikho (Tauri agent)
 
-A small desktop agent that counts keystrokes and mouse clicks (never what you type), keeps the numbers in a local SQLite file, and syncs them to the KeyCount backend. It sits in the tray, can start at login, and has a lightweight window for signing in and checking status.
+A small desktop agent that counts keystrokes and mouse clicks (never what you type), keeps the numbers in a local SQLite file, and syncs them to the Kikho backend. It sits in the tray, can start at login, and has a lightweight window for signing in and checking status.
 
-It reads and writes the same database as the Python agent (`agent.py`), so an existing registration and history carry over. **Do not run both agents at the same time:** counts would double and both want port 8787.
+It uses the same database layout as the Python agent (`agent.py`). **Do not run both agents at the same time:** counts would double and both want port 8787.
+
+Until version 0.2.2 the app was called KeyCount. See "Upgrading from KeyCount" below.
 
 ## What it does
 
@@ -10,18 +12,56 @@ It reads and writes the same database as the Python agent (`agent.py`), so an ex
 - Syncs every 60 seconds once signed in.
 - Serves per-key counts on `127.0.0.1:8787` for the dashboard (access code shown in the window).
 - Closing the window hides it to the tray. Quit from the tray menu.
-- "Start KeyCount when I sign in to this computer" is switched on the first time an installed copy opens. Untick it in the window's Settings box and the choice is kept.
+- "Start Kikho when I sign in to this computer" is switched on the first time an installed copy opens. Untick it in the window's Settings box and the choice is kept.
 
 ## Signing in
 
-The window signs in with your KeyCount email and password, registers this computer, and then keeps only a device token. The password is not stored.
+The window signs in with your Kikho email and password, registers this computer, and then keeps only a device token. The password is not stored.
 
 - A wrong email or password shows "Wrong email or password."
 - Too many tries shows the backend's own sentence, which says how long to wait.
 - An account whose email is not verified yet still signs in and syncs. The window adds "Check your email to verify your account." as a reminder.
 - If the computer is removed from the account in the dashboard's Settings, or the account is deleted, syncing shows "This device was removed from your account. Sign in again." Counting carries on locally.
 
+Creating an account from the window shows one line under the button: creating an account means agreeing to the Terms of Use and Privacy Policy, with links that open both pages in the browser. The app then sends `accept_terms: true`, which the backend requires since 2026-11. KeyCount 0.2.x does not send it, so creating an account from those versions is refused with a sentence pointing to the website. Signing in works from every version.
+
 These messages are in version 0.2.2 and later. Older versions keep working and show the backend's text with its status code instead.
+
+## Where the data is
+
+One SQLite file, shown at the bottom of the window next to **Data file**:
+
+- Windows: `%LOCALAPPDATA%\Kikho\kikho.db`
+- macOS: `~/Library/Application Support/Kikho/kikho.db`
+- Linux (development only): `~/.local/share/Kikho/kikho.db`
+
+Uninstalling does not delete it.
+
+## Upgrading from KeyCount
+
+Kikho 0.3.0 is the first version under the new name. To the operating system it is a different app (new name and new identifier, `app.kikho.agent` instead of `app.keycount.agent`), so installing it does not replace KeyCount. They would install side by side.
+
+Recommended way to upgrade:
+
+1. Quit KeyCount from its tray or menu bar icon.
+2. Uninstall it. Windows: **Settings > Apps > KeyCount > Uninstall**. This also removes its startup entry. The "Delete the application data" box only clears its window settings, never the counts. macOS: drag KeyCount from Applications to the Trash.
+3. Install Kikho and open it.
+4. macOS: allow Input Monitoring for Kikho and click **Restart Kikho**. The old KeyCount entry in that list can be removed with the minus button.
+
+What Kikho does on first launch (`store.rs` `prepare_db_in`, `legacy.rs`):
+
+- **Data:** if `Kikho/kikho.db` does not exist and `KeyCount/keycount.db` does, it copies the old file across with SQLite's `VACUUM INTO` (a consistent copy even while KeyCount is still running). Counts, sign-in and the dashboard access code are all in that file, so nobody has to sign in again or paste a new code. The old file is never deleted or changed. If the copy fails, Kikho uses the old file where it is and tries again next launch. This happens only once: once the Kikho file exists, it is never overwritten.
+- **Start at login:** after the copy, Kikho turns on its own start-at-login entry, like any first launch. Someone who had switched it off in KeyCount has to untick it once more.
+- **Old startup entry:** at every launch of an installed build, Kikho removes KeyCount's start-at-login entry if one is left: on macOS a launch agent in `~/Library/LaunchAgents` that starts `KeyCount.app` (dragging the app to the Trash leaves it behind), on Windows the `KeyCount` value under the current user's Run key.
+- **KeyCount still running:** Kikho checks every 20 seconds. While the old app runs, both count every key and the dashboard shows double, so the window shows a red box asking to quit and uninstall KeyCount. Kikho never stops the old app itself. If KeyCount still holds port 8787, the Keys tab link also shows as off until KeyCount is quit and Kikho reopened.
+
+If someone installs Kikho without uninstalling KeyCount, the data is still copied and KeyCount no longer starts at login, but both run until KeyCount is quit.
+
+Things that reset once with the new identifier: the window's sound mute choice. Counts made by KeyCount after the copy stay in the old file (they were uploaded already if KeyCount was signed in).
+
+**Website addresses:** the local Keys server accepts `https://kikho.app`, `https://www.kikho.app` and the old `https://key-count.vercel.app`. KeyCount 0.2.x only accepts the old address, which is why that address keeps serving the site for now. The **Open dashboard** button goes to `https://kikho.app/app`.
+
+**Backend address:** still `https://keycount.onrender.com` (`DEFAULT_BACKEND_URL` in `sync.rs`), the same as every KeyCount version. Change it only in a later release, after a new address has been set up in Render and checked. See `backend/README.md`, "Moving the backend to its own domain".
 
 ## Permissions
 
@@ -35,6 +75,6 @@ These messages are in version 0.2.2 and later. Older versions keep working and s
     cargo tauri dev       # needs: cargo install tauri-cli --version "^2" --locked
     cargo tauri build     # installers in src-tauri/target/release/bundle
 
-Layout: `src-tauri/src/` holds the Rust code (`tracker`, `store`, `sync`, `keys_server`, `hooks/` for the per-OS listeners, `appdetect`), and `src/index.html` is the whole window UI.
+Layout: `src-tauri/src/` holds the Rust code (`tracker`, `store`, `sync`, `keys_server`, `hooks/` for the per-OS listeners, `appdetect`, `legacy` for the KeyCount leftovers), and `src/index.html` is the whole window UI.
 
-Releases are built by `.github/workflows/release-tauri.yml` when a `v*` tag is pushed, producing `KeyCount_vX.Y.Z.exe` and `KeyCount_vX.Y.Z.dmg`.
+Releases are built by `.github/workflows/release-tauri.yml` when a `v*` tag is pushed, producing `Kikho_vX.Y.Z.exe` and `Kikho_vX.Y.Z.dmg`. Releases up to v0.2.x, from before the rename, are named `KeyCount_vX.Y.Z` and are left as they are. Before tagging, run the workflow by hand from the Actions tab: it runs the tests and builds both installers on real Windows and macOS machines without publishing anything.

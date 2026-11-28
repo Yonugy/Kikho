@@ -11,7 +11,7 @@ export default {
   keywords: ["verify", "verification", "email", "not verified", "resend", "locked", "leaderboard", "friends", "banner"],
   related: ["cannot-sign-in", "forgot-password"],
   blocks: [
-    { type: "p", text: "When you create an account, KeyCount emails you a link to confirm the address is yours." },
+    { type: "p", text: "When you create an account, Kikho emails you a link to confirm the address is yours." },
     { type: "h", text: "What works before you verify" },
     { type: "p", text: "Signing in on the website and in the app, counting, syncing, and your own dashboard all work normally." },
     { type: "h", text: "What stays locked" },
@@ -27,7 +27,7 @@ export default {
     {
       type: "steps",
       items: [
-        "Open the email from KeyCount and click **Verify my email**. You can open it on any device, for example your phone.",
+        "Open the email from Kikho and click **Verify my email**. You can open it on any device, for example your phone.",
         "The page says **Email verified**. The banner on your dashboard disappears.",
       ],
     },

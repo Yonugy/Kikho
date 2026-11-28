@@ -2,7 +2,7 @@ import type { HelpArticle } from "../types";
 
 export default {
   slug: "faq-requirements",
-  title: "Which computers does KeyCount run on?",
+  title: "Which computers does Kikho run on?",
   category: "faq",
   order: 3,
   summary: "Windows 10 and 11, and macOS on Apple silicon and Intel.",

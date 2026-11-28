@@ -52,10 +52,10 @@ export function downloadGuide(): GuideSection[] {
         {
           type: "list",
           items: [
-            "The KeyCount window opens. On Windows this happens when the installer finishes with **Run KeyCount** ticked.",
-            "An icon appears in the Windows tray or the macOS menu bar. Closing the window keeps KeyCount running there.",
-            "KeyCount switches on **Start KeyCount when I sign in to this computer**, so it starts with your computer. Untick it in the window's **Settings** box if you do not want that.",
-            "On macOS, KeyCount asks for Input Monitoring. Until you allow it, clicks count but keys do not.",
+            "The Kikho window opens. On Windows this happens when the installer finishes with **Run Kikho** ticked.",
+            "An icon appears in the Windows tray or the macOS menu bar. Closing the window keeps Kikho running there.",
+            "Kikho switches on **Start Kikho when I sign in to this computer**, so it starts with your computer. Untick it in the window's **Settings** box if you do not want that.",
+            "On macOS, Kikho asks for Input Monitoring. Until you allow it, clicks count but keys do not.",
             "The status line under **Today** says **Starting input tracking** for a moment, then **Counting**.",
           ],
         },
@@ -63,7 +63,7 @@ export function downloadGuide(): GuideSection[] {
     },
     {
       id: "find-icon",
-      title: "Find the KeyCount icon",
+      title: "Find the Kikho icon",
       blocks: [
         ...fromArticle("window-closed-still-running", "Find the icon on Windows"),
         ...fromArticle("window-closed-still-running", "Find the icon on macOS"),

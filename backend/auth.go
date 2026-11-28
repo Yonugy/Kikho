@@ -85,6 +85,8 @@ type signupRequest struct {
 	Email    string `json:"email"`
 	Username string `json:"username"`
 	Password string `json:"password"`
+	// Must be true (2026-11). See terms.go.
+	AcceptTerms bool `json:"accept_terms"`
 }
 
 type authResponse struct {
@@ -118,6 +120,10 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusBadRequest, codeValidation, msg)
 		return
 	}
+	if !req.AcceptTerms {
+		writeErrorCode(w, http.StatusBadRequest, codeTermsNotAccepted, s.termsNotAcceptedMessage())
+		return
+	}
 
 	// Counted only once the form itself is valid, so a typo does not use
 	// up an attempt.
@@ -133,10 +139,12 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// email_verified_at is left NULL: a new account starts unverified.
+	// The terms acceptance is recorded with the account (terms.go).
 	var userID int64
 	err = s.DB.QueryRowContext(r.Context(),
-		`INSERT INTO users (email, username, password_hash) VALUES ($1, $2, $3) RETURNING id`,
-		email, username, string(hash),
+		`INSERT INTO users (email, username, password_hash, terms_accepted_at, terms_version)
+		 VALUES ($1, $2, $3, now(), $4) RETURNING id`,
+		email, username, string(hash), TermsVersion,
 	).Scan(&userID)
 	if isUniqueViolation(err) {
 		writeErrorCode(w, http.StatusConflict, codeConflict, "email or username already in use")

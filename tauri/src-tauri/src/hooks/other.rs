@@ -1,4 +1,4 @@
-//! Platforms without a listener (Linux and friends). KeyCount ships for
+//! Platforms without a listener (Linux and friends). Kikho ships for
 //! Windows and macOS; this exists so the project still builds elsewhere.
 
 use super::types::{HookStatus, Report, Sink};

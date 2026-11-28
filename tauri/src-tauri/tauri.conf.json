@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "KeyCount",
-  "mainBinaryName": "KeyCount",
-  "version": "0.2.2",
-  "identifier": "app.keycount.agent",
+  "productName": "Kikho",
+  "mainBinaryName": "Kikho",
+  "version": "0.3.0",
+  "identifier": "app.kikho.agent",
   "build": {
     "frontendDist": "../src"
   },
@@ -12,7 +12,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "KeyCount",
+        "title": "Kikho",
         "width": 440,
         "height": 700,
         "minWidth": 380,
@@ -29,6 +29,7 @@
     "active": true,
     "targets": "all",
     "category": "Productivity",
+    "publisher": "Kikho",
     "shortDescription": "Counts your keystrokes and clicks, locally first.",
     "icon": [
       "icons/32x32.png",

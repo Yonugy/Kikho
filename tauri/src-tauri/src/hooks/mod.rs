@@ -18,7 +18,7 @@ use std::sync::Arc;
 /// and failures come back through `report`.
 pub fn start(sink: Arc<dyn Sink>, report: Report) {
     report(HookStatus::Starting);
-    let spawned = std::thread::Builder::new().name("keycount-input".into()).spawn({
+    let spawned = std::thread::Builder::new().name("kikho-input".into()).spawn({
         let report = report.clone();
         move || {
             #[cfg(target_os = "macos")]

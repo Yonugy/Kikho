@@ -10,7 +10,7 @@ export default {
   keywords: ["sign in", "login", "log in", "wrong password", "too many attempts", "locked", "can't log in", "error"],
   related: ["forgot-password", "email-not-verified"],
   blocks: [
-    { type: "p", text: "The website and the KeyCount app use the same account and the same email and password." },
+    { type: "p", text: "The website and the Kikho app use the same account and the same email and password." },
     { type: "h", text: "Wrong email or password" },
     {
       type: "list",
@@ -26,6 +26,6 @@ export default {
     { type: "h", text: "Could not reach the server" },
     { type: "p", text: "The server sleeps when nobody has used it for a while and can take up to about a minute to wake up. Wait a moment and try again. Also check your internet connection." },
     { type: "h", text: "Signed out by itself" },
-    { type: "p", text: "Changing or resetting your password signs out every browser. Sign in again with the new password. The KeyCount app on your computers keeps syncing." },
+    { type: "p", text: "Changing or resetting your password signs out every browser. Sign in again with the new password. The Kikho app on your computers keeps syncing." },
   ],
 } satisfies HelpArticle;

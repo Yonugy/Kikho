@@ -35,7 +35,7 @@ func TestForgotPasswordSameResponseForKnownAndUnknownEmail(t *testing.T) {
 	if got := e.mail.count() - before; got != 1 {
 		t.Fatalf("exactly one email should be sent (to the known address), got %d", got)
 	}
-	e.mail.last(t, u.Email, "Reset your KeyCount password")
+	e.mail.last(t, u.Email, "Reset your Kikho password")
 }
 
 func TestForgotPasswordRateLimitIsIdenticalForUnknownEmail(t *testing.T) {
@@ -61,7 +61,7 @@ func TestResetPasswordTokenWorksOnceAndChangesPassword(t *testing.T) {
 	e := newTestEnv(t)
 	u := e.signup("reset@example.com", "resetter", "old-password")
 	e.call("POST", "/v1/auth/forgot-password", "", map[string]string{"email": u.Email})
-	token := linkToken(t, e.mail.last(t, u.Email, "Reset your KeyCount password"))
+	token := linkToken(t, e.mail.last(t, u.Email, "Reset your Kikho password"))
 
 	first := e.call("POST", "/v1/auth/reset-password", "", map[string]string{"token": token, "new_password": "new-password"})
 	e.want(first, http.StatusOK, "first use of the reset link")
@@ -113,9 +113,9 @@ func TestNewResetLinkCancelsTheOlderOne(t *testing.T) {
 	e := newTestEnv(t)
 	u := e.signup("twice@example.com", "twice", "old-password")
 	e.call("POST", "/v1/auth/forgot-password", "", map[string]string{"email": u.Email})
-	first := linkToken(t, e.mail.last(t, u.Email, "Reset your KeyCount password"))
+	first := linkToken(t, e.mail.last(t, u.Email, "Reset your Kikho password"))
 	e.call("POST", "/v1/auth/forgot-password", "", map[string]string{"email": u.Email})
-	second := linkToken(t, e.mail.last(t, u.Email, "Reset your KeyCount password"))
+	second := linkToken(t, e.mail.last(t, u.Email, "Reset your Kikho password"))
 	if first == second {
 		t.Fatal("two requests should produce two different links")
 	}
@@ -130,7 +130,7 @@ func TestResetPasswordWeakPasswordDoesNotUseUpTheLink(t *testing.T) {
 	e := newTestEnv(t)
 	u := e.signup("weak@example.com", "weak", "old-password")
 	e.call("POST", "/v1/auth/forgot-password", "", map[string]string{"email": u.Email})
-	token := linkToken(t, e.mail.last(t, u.Email, "Reset your KeyCount password"))
+	token := linkToken(t, e.mail.last(t, u.Email, "Reset your Kikho password"))
 
 	e.want(e.call("POST", "/v1/auth/reset-password", "", map[string]string{"token": token, "new_password": "short"}),
 		http.StatusBadRequest, "too-short new password")
@@ -149,7 +149,7 @@ func TestResetPasswordSignsOutEverywhereButKeepsDevices(t *testing.T) {
 
 	waitForNextSecond()
 	e.call("POST", "/v1/auth/forgot-password", "", map[string]string{"email": u.Email})
-	token := linkToken(t, e.mail.last(t, u.Email, "Reset your KeyCount password"))
+	token := linkToken(t, e.mail.last(t, u.Email, "Reset your Kikho password"))
 	e.want(e.call("POST", "/v1/auth/reset-password", "", map[string]string{"token": token, "new_password": "new-password"}), http.StatusOK, "reset")
 
 	old := e.call("GET", "/v1/me/settings", u.Access, nil)
@@ -171,7 +171,7 @@ func TestResetPasswordVerifiesTheEmail(t *testing.T) {
 	e := newTestEnv(t)
 	u := e.signup("proves@example.com", "proves", "old-password")
 	e.call("POST", "/v1/auth/forgot-password", "", map[string]string{"email": u.Email})
-	token := linkToken(t, e.mail.last(t, u.Email, "Reset your KeyCount password"))
+	token := linkToken(t, e.mail.last(t, u.Email, "Reset your Kikho password"))
 	e.want(e.call("POST", "/v1/auth/reset-password", "", map[string]string{"token": token, "new_password": "new-password"}), http.StatusOK, "reset")
 
 	res := e.login(u.Email, "new-password")
@@ -184,7 +184,7 @@ func TestResetPasswordVerifiesTheEmail(t *testing.T) {
 
 func TestSignupStartsUnverifiedAndVerifyLinkWorksOnce(t *testing.T) {
 	e := newTestEnv(t)
-	res := e.call("POST", "/v1/auth/signup", "", map[string]string{"email": "New@Example.com", "username": "newbie", "password": "password-one"})
+	res := e.call("POST", "/v1/auth/signup", "", map[string]any{"email": "New@Example.com", "username": "newbie", "password": "password-one", "accept_terms": true})
 	e.want(res, http.StatusCreated, "signup")
 	if verified, ok := res.Body["email_verified"].(bool); !ok || verified {
 		t.Fatalf("a new account should report email_verified false, got %s", res.Raw)
@@ -403,14 +403,14 @@ func TestSignupPerIPLimitAndValidation(t *testing.T) {
 	for _, n := range names {
 		e.signup(n+"@example.com", "user_"+n, "password-one")
 	}
-	limited := e.call("POST", "/v1/auth/signup", "", map[string]string{"email": "six@example.com", "username": "user_six", "password": "password-one"})
+	limited := e.call("POST", "/v1/auth/signup", "", map[string]any{"email": "six@example.com", "username": "user_six", "password": "password-one", "accept_terms": true})
 	e.want(limited, http.StatusTooManyRequests, "6th signup from one IP within the hour")
 	if limited.Header.Get("Retry-After") != "3600" {
 		t.Fatalf("Retry-After should be 3600, got %q", limited.Header.Get("Retry-After"))
 	}
 
 	e.remote = "198.51.100.77:1234"
-	dup := e.call("POST", "/v1/auth/signup", "", map[string]string{"email": "ONE@example.com", "username": "someone_else", "password": "password-one"})
+	dup := e.call("POST", "/v1/auth/signup", "", map[string]any{"email": "ONE@example.com", "username": "someone_else", "password": "password-one", "accept_terms": true})
 	if dup.Status != http.StatusConflict || dup.code() != codeConflict {
 		t.Fatalf("signup with an email that differs only by letter case: want 409 %s, got %d %s", codeConflict, dup.Status, dup.Raw)
 	}
@@ -691,7 +691,7 @@ func TestChangePasswordCancelsWaitingResetAndEmailChangeLinks(t *testing.T) {
 	e := newTestEnv(t)
 	u := e.signup("waiting@example.com", "waiting", "old-password")
 	e.call("POST", "/v1/auth/forgot-password", "", map[string]string{"email": u.Email})
-	resetToken := linkToken(t, e.mail.last(t, u.Email, "Reset your KeyCount password"))
+	resetToken := linkToken(t, e.mail.last(t, u.Email, "Reset your Kikho password"))
 	e.want(e.call("POST", "/v1/me/change-email", u.Access, map[string]string{"password": "old-password", "new_email": "elsewhere@example.com"}), http.StatusOK, "start email change")
 	changeToken := linkToken(t, e.mail.last(t, "elsewhere@example.com", "Confirm your new email"))
 
@@ -721,7 +721,7 @@ func TestResetPasswordCancelsPendingEmailChange(t *testing.T) {
 
 	// The owner resets the password.
 	e.call("POST", "/v1/auth/forgot-password", "", map[string]string{"email": u.Email})
-	resetToken := linkToken(t, e.mail.last(t, u.Email, "Reset your KeyCount password"))
+	resetToken := linkToken(t, e.mail.last(t, u.Email, "Reset your Kikho password"))
 	e.want(e.call("POST", "/v1/auth/reset-password", "", map[string]string{"token": resetToken, "new_password": "new-password"}), http.StatusOK, "reset")
 
 	confirm := e.call("POST", "/v1/auth/confirm-email-change", "", map[string]string{"token": changeToken})
@@ -736,7 +736,7 @@ func TestConfirmEmailChangeCancelsLinksSentToTheOldAddress(t *testing.T) {
 	u := e.signup("old@example.com", "mover2", "password-one")
 	verifyToken := linkToken(t, e.mail.last(t, u.Email, "Verify your email"))
 	e.call("POST", "/v1/auth/forgot-password", "", map[string]string{"email": u.Email})
-	resetToken := linkToken(t, e.mail.last(t, u.Email, "Reset your KeyCount password"))
+	resetToken := linkToken(t, e.mail.last(t, u.Email, "Reset your Kikho password"))
 
 	e.want(e.call("POST", "/v1/me/change-email", u.Access, map[string]string{"password": "password-one", "new_email": "new@example.com"}), http.StatusOK, "start email change")
 	changeToken := linkToken(t, e.mail.last(t, "new@example.com", "Confirm your new email"))

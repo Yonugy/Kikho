@@ -91,7 +91,7 @@ func (s *Server) handleForgotPassword(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]string{
 		"status":  "ok",
-		"message": "If that email has a KeyCount account, a reset link is on its way.",
+		"message": "If that email has a Kikho account, a reset link is on its way.",
 	})
 }
 

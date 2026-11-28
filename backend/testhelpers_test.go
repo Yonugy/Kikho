@@ -196,7 +196,7 @@ type testUser struct {
 // signup creates an account through the API and returns its tokens.
 func (e *testEnv) signup(email, username, password string) testUser {
 	e.t.Helper()
-	res := e.call("POST", "/v1/auth/signup", "", map[string]string{"email": email, "username": username, "password": password})
+	res := e.call("POST", "/v1/auth/signup", "", map[string]any{"email": email, "username": username, "password": password, "accept_terms": true})
 	e.want(res, http.StatusCreated, "signup "+email)
 	id, _ := res.Body["user_id"].(float64)
 	return testUser{Email: email, Username: username, Password: password, Access: res.str("token"), Refresh: res.str("refresh_token"), ID: int64(id)}

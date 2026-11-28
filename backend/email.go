@@ -25,7 +25,7 @@ import (
 //	                        BREVO_API_KEY and EMAIL_FROM.
 //
 // EMAIL_FROM is the sender address and EMAIL_FROM_NAME the display name
-// (default "KeyCount"). With Brevo, EMAIL_FROM must be a sender that has
+// (default "Kikho"). With Brevo, EMAIL_FROM must be a sender that has
 // been added and confirmed in the Brevo account.
 
 type EmailMessage struct {
@@ -112,7 +112,7 @@ func newEmailSenderFromEnv() (EmailSender, error) {
 		}
 		name := strings.TrimSpace(os.Getenv("EMAIL_FROM_NAME"))
 		if name == "" {
-			name = "KeyCount"
+			name = "Kikho"
 		}
 		return &brevoSender{
 			apiKey:   key,
@@ -159,7 +159,7 @@ func (s *Server) sendEmail(msg EmailMessage) {
 func emailLayout(paragraphs []string, linkLabel, link string) string {
 	var b strings.Builder
 	b.WriteString(`<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222;max-width:520px">`)
-	b.WriteString(`<p style="font-size:18px;font-weight:bold;margin:0 0 16px">KeyCount</p>`)
+	b.WriteString(`<p style="font-size:18px;font-weight:bold;margin:0 0 16px">Kikho</p>`)
 	for _, p := range paragraphs {
 		b.WriteString("<p>" + html.EscapeString(p) + "</p>")
 	}
@@ -188,57 +188,57 @@ func (s *Server) appLink(path, token string) string {
 }
 
 func (s *Server) verifyEmailMessage(to, username, token string) EmailMessage {
-	return buildEmail(to, "Verify your email for KeyCount", []string{
+	return buildEmail(to, "Verify your email for Kikho", []string{
 		"Hi " + username + ",",
 		"Please confirm this is your email address. The link works once and expires in 24 hours.",
-		"If you did not create a KeyCount account, you can ignore this email.",
+		"If you did not create a Kikho account, you can ignore this email.",
 	}, "Verify my email", s.appLink("/verify-email", token))
 }
 
 func (s *Server) resetPasswordMessage(to, username, token string) EmailMessage {
-	return buildEmail(to, "Reset your KeyCount password", []string{
+	return buildEmail(to, "Reset your Kikho password", []string{
 		"Hi " + username + ",",
-		"Someone asked to reset the password for this KeyCount account. The link works once and expires in 1 hour.",
+		"Someone asked to reset the password for this Kikho account. The link works once and expires in 1 hour.",
 		"If that was not you, ignore this email. Your password stays the same.",
 	}, "Choose a new password", s.appLink("/reset-password", token))
 }
 
 func (s *Server) confirmEmailChangeMessage(to, username, token string) EmailMessage {
-	return buildEmail(to, "Confirm your new email for KeyCount", []string{
+	return buildEmail(to, "Confirm your new email for Kikho", []string{
 		"Hi " + username + ",",
-		"Confirm that you want to use this address for your KeyCount account. The link works once and expires in 1 hour.",
+		"Confirm that you want to use this address for your Kikho account. The link works once and expires in 1 hour.",
 		"Your account keeps its current email until you confirm. If you did not ask for this, ignore this email.",
 	}, "Use this email", s.appLink("/confirm-email-change", token))
 }
 
 func (s *Server) passwordChangedMessage(to, username string) EmailMessage {
-	return buildEmail(to, "Your KeyCount password was changed", []string{
+	return buildEmail(to, "Your Kikho password was changed", []string{
 		"Hi " + username + ",",
-		"The password for your KeyCount account was just changed, and every browser was signed out.",
+		"The password for your Kikho account was just changed, and every browser was signed out.",
 		"If that was not you, reset your password now from the sign-in page with \"Forgot password?\", then check the devices listed in Settings.",
 	}, "", "")
 }
 
 func (s *Server) emailChangeRequestedMessage(to, username, newEmail string) EmailMessage {
-	return buildEmail(to, "A change of email was requested for your KeyCount account", []string{
+	return buildEmail(to, "A change of email was requested for your Kikho account", []string{
 		"Hi " + username + ",",
-		"Someone signed in to your KeyCount account asked to change its email to " + newEmail + ". Nothing changes unless the link sent to that new address is opened.",
+		"Someone signed in to your Kikho account asked to change its email to " + newEmail + ". Nothing changes unless the link sent to that new address is opened.",
 		"If that was not you, change your password now in Settings.",
 	}, "", "")
 }
 
 func (s *Server) emailChangedMessage(to, username, newEmail string) EmailMessage {
-	return buildEmail(to, "Your KeyCount email was changed", []string{
+	return buildEmail(to, "Your Kikho email was changed", []string{
 		"Hi " + username + ",",
-		"The email for your KeyCount account is now " + newEmail + ". This address is no longer used to sign in.",
+		"The email for your Kikho account is now " + newEmail + ". This address is no longer used to sign in.",
 		"If that was not you, someone who knew your password made this change.",
 	}, "", "")
 }
 
 func (s *Server) accountDeletedMessage(to, username string) EmailMessage {
-	return buildEmail(to, "Your KeyCount account was deleted", []string{
+	return buildEmail(to, "Your Kikho account was deleted", []string{
 		"Hi " + username + ",",
-		"Your KeyCount account and everything stored for it on our server have been deleted. This cannot be undone.",
-		"Data kept by the KeyCount app on your own computers was not touched. Uninstalling the app or deleting its data file removes that.",
+		"Your Kikho account and everything stored for it on our server have been deleted. This cannot be undone.",
+		"Data kept by the Kikho app on your own computers was not touched. Uninstalling the app or deleting its data file removes that.",
 	}, "", "")
 }

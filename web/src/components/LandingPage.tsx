@@ -105,7 +105,7 @@ export default function LandingPage() {
             <Typewriter text="Watch your typing add up." />
           </h1>
           <p style={{ fontSize: 17, margin: 0, color: "rgba(255,255,255,0.75)", lineHeight: 1.5 }}>
-            KeyCount tracks your keystrokes and clicks in the background,
+            Kikho tracks your keystrokes and clicks in the background,
             keeps a streak going, and shows you the trend, without ever
             logging what you actually typed.
           </p>
@@ -175,7 +175,7 @@ export default function LandingPage() {
               </div>
               <img
                 src="/dashboard-preview.jpeg"
-                alt="KeyCount dashboard Today view, showing a keystroke chart, streak, and per-app breakdown"
+                alt="Kikho dashboard Today view, showing a keystroke chart, streak, and per-app breakdown"
                 style={{ display: "block", width: "100%", height: "auto" }}
                 loading="lazy"
               />
@@ -255,7 +255,7 @@ export default function LandingPage() {
         </section>
 
         {/* <footer style={{ borderTop: "1px solid rgba(255,255,255,0.1)", padding: "20px 32px", textAlign: "center" }}>
-          <span style={{ color: "rgba(255,255,255,0.55)", fontSize: 12 }}>KeyCount</span>
+          <span style={{ color: "rgba(255,255,255,0.55)", fontSize: 12 }}>Kikho</span>
         </footer> */}
         <PublicFooter variant="dark" />
       </div>

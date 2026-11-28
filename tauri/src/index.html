@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KeyCount</title>
+<title>Kikho</title>
 <style>
   :root{--bg:#0f1218;--card:#181d27;--line:#262d3b;--text:#e8ecf3;--mute:#8a94a7;--accent:#5eead4;--warn:#fbbf24;--bad:#f87171;--good:#4ade80}
   *{box-sizing:border-box}
@@ -59,16 +59,17 @@
 </head>
 <body>
 <main>
-  <h1>KeyCount</h1>
+  <h1>Kikho</h1>
   <p class="sub">Counts keys and clicks, never what you type. <span id="ver"></span></p>
 
   <div id="hookBanner" class="banner warn" hidden>
     <span id="hookMsg"></span>
     <div class="bannerActions">
       <button type="button" id="inputSettingsBtn" hidden>Open Input Monitoring settings</button>
-      <button type="button" id="restartBtn" class="primary" hidden>Restart KeyCount</button>
+      <button type="button" id="restartBtn" class="primary" hidden>Restart Kikho</button>
     </div>
   </div>
+  <div id="oldAppBanner" class="banner bad" hidden>The old KeyCount app is still running, so every key is counted twice. Quit KeyCount from its tray or menu bar icon (right-click, then Quit), then uninstall it. Kikho keeps counting on its own.</div>
   <div id="portBanner" class="banner warn" hidden></div>
 
   <section class="card">
@@ -84,7 +85,7 @@
   <section class="card" id="signInCard" hidden>
     <form id="form" autocomplete="off">
       <h3 id="formTitle">Sign in</h3>
-      <p class="small" id="formSub" style="margin:0 0 6px">Sync your counts to your KeyCount dashboard.</p>
+      <p class="small" id="formSub" style="margin:0 0 6px">Sync your counts to your Kikho dashboard.</p>
       <div id="userWrap" hidden>
         <label for="username">Username</label>
         <input type="text" id="username">
@@ -94,8 +95,9 @@
       <label for="password">Password</label>
       <input type="password" id="password">
       <button class="primary wide" id="submit" type="submit">Sign in</button>
+      <p class="small" id="termsLine" style="margin:8px 0 0" hidden>By creating an account you agree to the <button type="button" class="link" id="termsLink">Terms of Use</button> and <button type="button" class="link" id="privacyLink">Privacy Policy</button>.</p>
       <div id="formMsg" class="msg" hidden></div>
-      <p class="switchmode"><span id="switchText">New to KeyCount?</span> <button type="button" class="link" id="switchBtn">Create an account</button></p>
+      <p class="switchmode"><span id="switchText">New to Kikho?</span> <button type="button" class="link" id="switchBtn">Create an account</button></p>
     </form>
   </section>
 
@@ -125,7 +127,7 @@
   <section class="card">
     <h2>Settings</h2>
     <label class="switch" style="margin:0 0 8px;color:var(--text);font-size:14px">
-      <input type="checkbox" id="autostart"> Start KeyCount when I sign in to this computer
+      <input type="checkbox" id="autostart"> Start Kikho when I sign in to this computer
     </label>
     <label class="switch" style="margin:0;color:var(--text);font-size:14px">
       <input type="checkbox" id="sound"> Mute click sounds
@@ -167,8 +169,8 @@
     return "Synced " + Math.round(s / 60) + " min ago";
   }
   function permissionHelp(os) {
-    if (os === "macos") return "KeyCount needs Input Monitoring to count keys. Open Input Monitoring settings and switch KeyCount on.";
-    if (os === "windows") return "Windows blocked the input listener. If you use security software, allow KeyCount, then reopen it.";
+    if (os === "macos") return "Kikho needs Input Monitoring to count keys. Open Input Monitoring settings and switch Kikho on.";
+    if (os === "windows") return "Windows blocked the input listener. If you use security software, allow Kikho, then reopen it.";
     return "Input tracking is not available on this system.";
   }
 
@@ -201,33 +203,38 @@
       showBanner("warn", h.message || permissionHelp(s.os));
     } else if (h.state === "needs_restart") {
       dot.classList.add("bad"); txt.textContent = "Restart needed to count keys";
-      showBanner("warn", h.message || "Restart KeyCount to start counting keys.");
+      showBanner("warn", h.message || "Restart Kikho to start counting keys.");
     } else {
       dot.classList.add("bad"); txt.textContent = "Not counting";
       showBanner("bad", h.message || permissionHelp(s.os));
     }
 
+    $("oldAppBanner").hidden = !s.old_app_running;
+
     var pb = $("portBanner");
     pb.hidden = !s.keys_error;
-    if (s.keys_error) pb.textContent = "The dashboard link is off: " + s.keys_error + ". Close any other KeyCount agent, then reopen this app.";
+    if (s.keys_error) pb.textContent = "The dashboard link is off: " + s.keys_error + ". Quit the old KeyCount app or any other counting agent, then reopen Kikho.";
   }
 
   function refresh() {
-    if (!invoke) { $("hookText").textContent = "Run this inside the KeyCount app."; return; }
+    if (!invoke) { $("hookText").textContent = "Run this inside the Kikho app."; return; }
     invoke("get_status").then(render).catch(function (e) { $("hookText").textContent = String(e); });
   }
 
   function setMode(login) {
     hasAccount = login;
     $("formTitle").textContent = login ? "Sign in" : "Create account";
-    $("formSub").textContent = login ? "Sync your counts to your KeyCount dashboard." : "Make a KeyCount account and link this computer to it.";
+    $("formSub").textContent = login ? "Sync your counts to your Kikho dashboard." : "Make a Kikho account and link this computer to it.";
     $("userWrap").hidden = login;
+    $("termsLine").hidden = login;
     $("submit").textContent = login ? "Sign in" : "Create account";
-    $("switchText").textContent = login ? "New to KeyCount?" : "Already have an account?";
+    $("switchText").textContent = login ? "New to Kikho?" : "Already have an account?";
     $("switchBtn").textContent = login ? "Create an account" : "Sign in";
     $("formMsg").hidden = true;
   }
   $("switchBtn").onclick = function () { setMode(!hasAccount); };
+  $("termsLink").onclick = function () { invoke("open_legal", { page: "terms" }); };
+  $("privacyLink").onclick = function () { invoke("open_legal", { page: "privacy" }); };
 
   $("inputSettingsBtn").onclick = function () {
     invoke("open_input_settings").catch(function (err) { $("hookText").textContent = String(err); });
@@ -235,7 +242,7 @@
   $("restartBtn").onclick = function () {
     $("restartBtn").disabled = true; $("restartBtn").textContent = "Restarting...";
     invoke("restart_app").catch(function (err) {
-      $("restartBtn").disabled = false; $("restartBtn").textContent = "Restart KeyCount";
+      $("restartBtn").disabled = false; $("restartBtn").textContent = "Restart Kikho";
       $("hookText").textContent = String(err);
     });
   };
@@ -315,7 +322,7 @@
   // ---- Click and hover sounds -------------------------------------------
   // Same synthesized blips as the website's dashboard (no audio files),
   // on by default; muting is remembered in this window's local storage.
-  var MUTE_KEY = "keycount:soundMuted";
+  var MUTE_KEY = "kikho:soundMuted";
   var audioCtx = null;
   function soundOn() { try { return localStorage.getItem(MUTE_KEY) !== "on"; } catch (e) { return true; } }
   function setMuted(m) { try { localStorage.setItem(MUTE_KEY, m ? "on" : "off"); } catch (e) {} }

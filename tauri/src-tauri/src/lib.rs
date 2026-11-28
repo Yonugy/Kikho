@@ -1,15 +1,17 @@
-//! KeyCount desktop agent: counts keystrokes and clicks, stores them in the
-//! same SQLite file as the Python agent, and syncs to the backend.
+//! Kikho desktop agent (called KeyCount up to 0.2.x): counts keystrokes and
+//! clicks, stores them in a local SQLite file, and syncs to the backend.
 
 pub mod appdetect;
 pub mod hooks;
 pub mod keys_server;
+pub mod legacy;
 pub mod store;
 pub mod sync;
 pub mod tracker;
 
 use hooks::{HookStatus, Sink};
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 use store::Store;
@@ -21,7 +23,12 @@ use tracker::{now_secs, Tracker};
 
 const SYNC_INTERVAL: Duration = Duration::from_secs(60);
 const SYNC_BATCH: i64 = 500;
-const DASHBOARD_URL: &str = "https://key-count.vercel.app/app";
+const DASHBOARD_URL: &str = "https://kikho.app/app";
+/// The website's Terms of Use and Privacy Policy, linked from the sign-up form.
+const TERMS_URL: &str = "https://kikho.app/terms";
+const PRIVACY_URL: &str = "https://kikho.app/privacy";
+/// How often to look for the old KeyCount app still running.
+const OLD_APP_CHECK_INTERVAL: Duration = Duration::from_secs(20);
 
 #[derive(Default, Clone)]
 struct SyncInfo {
@@ -37,6 +44,8 @@ struct AppState {
     keys_error: Arc<Mutex<Option<String>>>,
     last_sync: Arc<Mutex<SyncInfo>>,
     db_path: String,
+    /// The old KeyCount app is running too (see legacy.rs).
+    old_app_running: Arc<AtomicBool>,
 }
 
 /// Feeds raw input events into the tracker.
@@ -109,6 +118,7 @@ fn get_status(app: AppHandle, state: State<'_, AppState>) -> Value {
         "access_code": state.store.local_token(),
         "db_path": state.db_path,
         "autostart": autostart,
+        "old_app_running": state.old_app_running.load(Ordering::Relaxed),
     })
 }
 
@@ -149,6 +159,19 @@ fn open_dashboard(app: AppHandle) -> Result<(), String> {
     app.opener().open_url(DASHBOARD_URL, None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Opens the Terms of Use ("terms") or the Privacy Policy ("privacy") in
+/// the browser. Only these two fixed addresses, never one from the window.
+#[tauri::command]
+fn open_legal(app: AppHandle, page: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let url = match page.as_str() {
+        "terms" => TERMS_URL,
+        "privacy" => PRIVACY_URL,
+        _ => return Err("unknown page".into()),
+    };
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
 /// Opens the macOS Input Monitoring list (System Settings > Privacy &
 /// Security > Input Monitoring). Other systems have no such page.
 #[tauri::command]
@@ -167,7 +190,7 @@ fn open_input_settings(app: AppHandle) -> Result<(), String> {
     }
 }
 
-/// Relaunches KeyCount, for after macOS input access was granted. Goes
+/// Relaunches Kikho, for after macOS input access was granted. Goes
 /// through the normal exit path, so today's counts are flushed and the
 /// single-instance lock is released before the new copy starts. The new
 /// copy opens its window even if this one was started hidden at login.
@@ -200,7 +223,7 @@ fn spawn_background(state: &AppState, current_app: Arc<RwLock<String>>) {
     // Foreground-app watcher: hook callbacks read this, never the OS.
     let tracker = state.tracker.clone();
     std::thread::Builder::new()
-        .name("keycount-app-watch".into())
+        .name("kikho-app-watch".into())
         .spawn(move || loop {
             let app = appdetect::foreground_app();
             if let Ok(mut g) = current_app.write() {
@@ -215,20 +238,44 @@ fn spawn_background(state: &AppState, current_app: Arc<RwLock<String>>) {
 
     let tracker = state.tracker.clone();
     std::thread::Builder::new()
-        .name("keycount-tick".into())
+        .name("kikho-tick".into())
         .spawn(move || loop {
             std::thread::sleep(Duration::from_secs(1));
             tracker.tick(now_secs());
         })
         .ok();
+
+    // Old KeyCount app still running? The window warns while it is.
+    let flag = state.old_app_running.clone();
+    std::thread::Builder::new()
+        .name("kikho-old-app-check".into())
+        .spawn(move || loop {
+            flag.store(legacy::old_app_running(), Ordering::Relaxed);
+            std::thread::sleep(OLD_APP_CHECK_INTERVAL);
+        })
+        .ok();
 }
 
 pub fn run() {
-    let db_path = store::default_db_path();
-    if let Some(dir) = db_path.parent() {
-        let _ = std::fs::create_dir_all(dir);
+    // Picks the Kikho database, copying the KeyCount one across on the
+    // first launch after the rename (see store::prepare_db_in).
+    let (db_path, db_source) = store::prepare_default_db();
+    let store = Arc::new(Store::open(&db_path).expect("could not open the Kikho database"));
+    match &db_source {
+        store::DbSource::CopiedFromOld => {
+            // The copy carries KeyCount's settings. Treat this as Kikho's
+            // first launch so it sets up its own start-at-login entry (the
+            // old one belongs to KeyCount and is removed below), and drop a
+            // pending "show after restart" meant for the old app.
+            let _ = store.set_setting("autostart_initialized", "");
+            let _ = store.set_setting("show_after_restart", "");
+            let _ = store.set_setting("copied_from_keycount_at", &format!("{}", now_secs() as i64));
+        }
+        store::DbSource::OldInPlace(reason) => {
+            eprintln!("Using the KeyCount data file in place, the copy will be tried again next launch: {reason}");
+        }
+        store::DbSource::Existing | store::DbSource::Fresh => {}
     }
-    let store = Arc::new(Store::open(&db_path).expect("could not open the KeyCount database"));
     let current_app = Arc::new(RwLock::new(String::from("unknown")));
     let tracker = Arc::new(Tracker::new(store.clone(), current_app.clone(), now_secs()));
 
@@ -239,6 +286,7 @@ pub fn run() {
         keys_error: Arc::new(Mutex::new(None)),
         last_sync: Arc::new(Mutex::new(SyncInfo::default())),
         db_path: db_path.display().to_string(),
+        old_app_running: Arc::new(AtomicBool::new(false)),
     };
 
     // Input hooks.
@@ -269,7 +317,7 @@ pub fn run() {
         let store = store.clone();
         let last_sync = state.last_sync.clone();
         std::thread::Builder::new()
-            .name("keycount-sync".into())
+            .name("kikho-sync".into())
             .spawn(move || loop {
                 std::thread::sleep(SYNC_INTERVAL);
                 if let Some(token) = store.get_setting("device_token").filter(|t| !t.is_empty()) {
@@ -295,16 +343,17 @@ pub fn run() {
             sync_now,
             sign_out,
             open_dashboard,
+            open_legal,
             open_input_settings,
             restart_app,
             set_autostart
         ])
         .setup(move |app| {
-            let show = MenuItem::with_id(app, "show", "Open KeyCount", true, None::<&str>)?;
+            let show = MenuItem::with_id(app, "show", "Open Kikho", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &quit])?;
             let mut tray = TrayIconBuilder::new()
-                .tooltip("KeyCount")
+                .tooltip("Kikho")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
@@ -322,16 +371,23 @@ pub fn run() {
             }
             tray.build(app)?;
 
-            // First launch of an installed build: add KeyCount to the login
+            // First launch of an installed build: add Kikho to the login
             // items once. After that the Settings checkbox decides, so
-            // unticking it sticks. Skipped in debug builds so `cargo tauri
-            // dev` doesn't register a development binary as a login item.
+            // unticking it sticks. An empty value counts as not done yet
+            // (set right after copying KeyCount's data, see above). Also
+            // removes the old KeyCount login entry, every launch, so the
+            // old app never starts next to Kikho. Skipped in debug builds
+            // so `cargo tauri dev` neither registers a development binary
+            // nor touches the real login items.
             #[cfg(not(debug_assertions))]
             {
                 let state = app.state::<AppState>();
-                if state.store.get_setting("autostart_initialized").is_none() {
+                if state.store.get_setting("autostart_initialized").map_or(true, |v| v.is_empty()) {
                     let _ = app.autolaunch().enable();
                     let _ = state.store.set_setting("autostart_initialized", "1");
+                }
+                if let Err(e) = legacy::remove_old_autostart() {
+                    eprintln!("{e}");
                 }
             }
 
@@ -352,7 +408,7 @@ pub fn run() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error while building KeyCount");
+        .expect("error while building Kikho");
 
     app.run(|app_handle, event| {
         if let tauri::RunEvent::Exit = event {

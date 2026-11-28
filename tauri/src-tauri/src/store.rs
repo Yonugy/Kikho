@@ -1,8 +1,8 @@
-//! Local SQLite storage. Same file and same tables as the Python agent
-//! (agent.py's `Store`), on purpose: the Tauri app can pick up an existing
-//! registration, local access code and history, and either agent can open
-//! the other's database. Don't run both at once though, they'd both count
-//! the same keystrokes.
+//! Local SQLite storage. Same tables as the Python agent (agent.py's
+//! `Store`), on purpose: either agent can open the other's database. Since
+//! the rename to Kikho (0.3.0) the file lives in its own Kikho folder, copied
+//! once from the old KeyCount folder (see `prepare_db_in`). Don't run two
+//! agents at once, they'd both count the same keystrokes.
 //!
 //! PRIVACY: `key_counts` (which physical key, how many times) is local
 //! only. It has no `synced` column and nothing in sync.rs reads it.
@@ -13,12 +13,92 @@ use std::sync::Mutex;
 
 pub const LOCAL_TOKEN_SETTING: &str = "local_api_token";
 
-/// Same location as the Python agent: %LOCALAPPDATA%\KeyCount on Windows,
-/// ~/Library/Application Support/KeyCount on macOS, ~/.local/share/KeyCount
-/// elsewhere.
+/// The app's data folder and file: %LOCALAPPDATA%\Kikho\kikho.db on
+/// Windows, ~/Library/Application Support/Kikho/kikho.db on macOS,
+/// ~/.local/share/Kikho/kikho.db elsewhere.
+pub const APP_FOLDER: &str = "Kikho";
+pub const DB_FILE: &str = "kikho.db";
+
+/// Where the app kept its data while it was called KeyCount (up to 0.2.x).
+/// The Python agent (agent.py) still uses this folder.
+pub const OLD_APP_FOLDER: &str = "KeyCount";
+pub const OLD_DB_FILE: &str = "keycount.db";
+
+/// How the database path was chosen at startup.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DbSource {
+    /// The Kikho file already existed.
+    Existing,
+    /// Neither file existed, a new one is created.
+    Fresh,
+    /// First launch after the rename: the KeyCount file was copied into the
+    /// Kikho folder. The old file was left exactly as it was.
+    CopiedFromOld,
+    /// The copy failed, so the KeyCount file is used where it is and the
+    /// copy is tried again next launch. Holds the reason.
+    OldInPlace(String),
+}
+
+fn data_base_dir() -> PathBuf {
+    dirs::data_local_dir().unwrap_or_else(|| PathBuf::from("."))
+}
+
 pub fn default_db_path() -> PathBuf {
-    let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from("."));
-    base.join("KeyCount").join("keycount.db")
+    data_base_dir().join(APP_FOLDER).join(DB_FILE)
+}
+
+/// Picks the database to open, copying the KeyCount data across once.
+pub fn prepare_default_db() -> (PathBuf, DbSource) {
+    prepare_db_in(&data_base_dir())
+}
+
+/// Rename migration (Kikho 0.3.0). Rules:
+///   - The Kikho file exists: use it. Nothing is copied, ever again.
+///   - Only the KeyCount file exists: copy it into the Kikho folder and use
+///     the copy. Counts, sign-in and the dashboard access code all live in
+///     this one file, so nothing is lost and nobody has to sign in again.
+///   - The old file is never deleted, moved or changed. It stays as a backup
+///     (and the Python agent can keep using it).
+///   - The copy is made with SQLite's VACUUM INTO, which gives a consistent
+///     snapshot even if the old KeyCount app is still running and writing.
+///     It is written to a temporary name and renamed at the end, so a copy
+///     cut short (crash, power off) never counts as done.
+///   - If the copy fails, the old file is used where it is and the copy is
+///     tried again on the next launch. Counts are never lost.
+pub fn prepare_db_in(base: &Path) -> (PathBuf, DbSource) {
+    let new_path = base.join(APP_FOLDER).join(DB_FILE);
+    let old_path = base.join(OLD_APP_FOLDER).join(OLD_DB_FILE);
+    if new_path.exists() {
+        return (new_path, DbSource::Existing);
+    }
+    if !old_path.exists() {
+        return (new_path, DbSource::Fresh);
+    }
+    match copy_db(&old_path, &new_path) {
+        Ok(()) => (new_path, DbSource::CopiedFromOld),
+        Err(e) => (old_path, DbSource::OldInPlace(e)),
+    }
+}
+
+fn copy_db(from: &Path, to: &Path) -> Result<(), String> {
+    let dir = to.parent().ok_or("no folder for the new database")?;
+    std::fs::create_dir_all(dir).map_err(|e| format!("could not create {}: {e}", dir.display()))?;
+    // Our own temporary file from an earlier attempt that was cut short.
+    let tmp = to.with_extension("db.copying");
+    let _ = std::fs::remove_file(&tmp);
+    let result = (|| {
+        let conn = Connection::open_with_flags(from, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(|e| e.to_string())?;
+        conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(|e| e.to_string())?;
+        let tmp_str = tmp.to_str().ok_or("the data folder path is not valid text")?;
+        conn.execute("VACUUM INTO ?1", params![tmp_str]).map_err(|e| e.to_string())?;
+        drop(conn);
+        std::fs::rename(&tmp, to).map_err(|e| e.to_string())
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result.map_err(|e| format!("could not copy {}: {e}", from.display()))
 }
 
 pub struct Store {
@@ -415,5 +495,98 @@ mod tests {
         let t2 = s.local_token();
         assert_eq!(t1, t2);
         assert_eq!(t1.len(), 32);
+    }
+
+    // ---- Rename migration (KeyCount -> Kikho) ------------------------------
+
+    fn temp_base(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("kikho-store-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn old_db(base: &Path) -> PathBuf {
+        base.join(OLD_APP_FOLDER).join(OLD_DB_FILE)
+    }
+
+    fn new_db(base: &Path) -> PathBuf {
+        base.join(APP_FOLDER).join(DB_FILE)
+    }
+
+    #[test]
+    fn first_launch_copies_old_data_and_keeps_the_old_file() {
+        let base = temp_base("copy");
+        {
+            let old = Store::open(&old_db(&base)).unwrap();
+            old.set_setting("device_token", "tok-123").unwrap();
+            old.bump_keys(&[(k("a", "code", "2026-11-01"), 7)]).unwrap();
+        }
+        let old_bytes = std::fs::read(old_db(&base)).unwrap();
+
+        let (path, source) = prepare_db_in(&base);
+        assert_eq!(source, DbSource::CopiedFromOld);
+        assert_eq!(path, new_db(&base));
+        let copy = Store::open(&path).unwrap();
+        assert_eq!(copy.get_setting("device_token").as_deref(), Some("tok-123"));
+        assert_eq!(copy.top_keys(10, None, None).unwrap()[0].1, 7);
+
+        // The old file is still there, byte for byte, and no temp file is left.
+        assert_eq!(std::fs::read(old_db(&base)).unwrap(), old_bytes);
+        assert!(!new_db(&base).with_extension("db.copying").exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn existing_kikho_data_is_never_overwritten() {
+        let base = temp_base("both");
+        Store::open(&old_db(&base)).unwrap().set_setting("who", "old").unwrap();
+        Store::open(&new_db(&base)).unwrap().set_setting("who", "new").unwrap();
+
+        let (path, source) = prepare_db_in(&base);
+        assert_eq!(source, DbSource::Existing);
+        assert_eq!(Store::open(&path).unwrap().get_setting("who").as_deref(), Some("new"));
+        assert_eq!(Store::open(&old_db(&base)).unwrap().get_setting("who").as_deref(), Some("old"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn fresh_install_uses_the_new_path_without_creating_anything() {
+        let base = temp_base("fresh");
+        let (path, source) = prepare_db_in(&base);
+        assert_eq!(source, DbSource::Fresh);
+        assert_eq!(path, new_db(&base));
+        assert!(!new_db(&base).exists());
+        assert!(!old_db(&base).exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn failed_copy_falls_back_to_the_old_file_and_retries_later() {
+        let base = temp_base("fail");
+        std::fs::create_dir_all(old_db(&base).parent().unwrap()).unwrap();
+        std::fs::write(old_db(&base), b"this is not a sqlite database").unwrap();
+
+        let (path, source) = prepare_db_in(&base);
+        assert_eq!(path, old_db(&base));
+        assert!(matches!(source, DbSource::OldInPlace(_)), "got {source:?}");
+        assert!(!new_db(&base).exists(), "a failed copy must not count as done");
+        assert!(!new_db(&base).with_extension("db.copying").exists());
+        assert_eq!(std::fs::read(old_db(&base)).unwrap(), b"this is not a sqlite database");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn leftover_temp_file_from_a_cut_short_copy_is_replaced() {
+        let base = temp_base("leftover");
+        Store::open(&old_db(&base)).unwrap().set_setting("who", "old").unwrap();
+        std::fs::create_dir_all(new_db(&base).parent().unwrap()).unwrap();
+        std::fs::write(new_db(&base).with_extension("db.copying"), b"half a copy").unwrap();
+
+        let (path, source) = prepare_db_in(&base);
+        assert_eq!(source, DbSource::CopiedFromOld);
+        assert_eq!(Store::open(&path).unwrap().get_setting("who").as_deref(), Some("old"));
+        assert!(!new_db(&base).with_extension("db.copying").exists());
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

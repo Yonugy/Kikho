@@ -60,7 +60,7 @@ export default function PublicNav({ variant = "auto" }: PublicNavProps) {
           fontWeight: 700,
         }}
       >
-        KeyCount
+        Kikho
       </Link>
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "10px 24px" }}>
         <Link to="/features" style={dark ? navLinkStyleDark : navLinkStyle}>
