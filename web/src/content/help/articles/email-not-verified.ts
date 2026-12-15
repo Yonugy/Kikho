@@ -20,7 +20,7 @@ export default {
       items: [
         "Appearing on the global leaderboard.",
         "Sending or accepting friend requests.",
-        "Making your profile public.",
+        "Letting anyone else see your profile stats.",
       ],
     },
     { type: "h", text: "Verify" },

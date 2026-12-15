@@ -145,7 +145,7 @@ export default function KeysView() {
               border: "none",
               borderRadius: 6,
               padding: "8px 14px",
-              color: "#ffffff",
+              color: "var(--accent-ink)",
               fontSize: 13,
               fontWeight: 600,
               cursor: "pointer",
@@ -193,7 +193,7 @@ export default function KeysView() {
                   onClick={() => setViewMode(mode)}
                   style={{
                     background: active ? "var(--accent)" : "var(--surface-1)",
-                    color: active ? "#ffffff" : "var(--text-secondary)",
+                    color: active ? "var(--accent-ink)" : "var(--text-secondary)",
                     border: "1px solid " + (active ? "var(--accent)" : "var(--border)"),
                     borderRadius: 6,
                     padding: "5px 12px",

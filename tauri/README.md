@@ -4,7 +4,7 @@ A small desktop agent that counts keystrokes and mouse clicks (never what you ty
 
 It uses the same database layout as the Python agent (`agent.py`). **Do not run both agents at the same time:** counts would double and both want port 8787.
 
-Until version 0.2.2 the app was called KeyCount. See "Upgrading from KeyCount" below.
+Up to version 0.2.1, the last release before the rename, the app was called KeyCount (0.2.2 was built but never released). See "Upgrading from KeyCount" below.
 
 ## What it does
 
@@ -13,6 +13,10 @@ Until version 0.2.2 the app was called KeyCount. See "Upgrading from KeyCount" b
 - Serves per-key counts on `127.0.0.1:8787` for the dashboard (access code shown in the window).
 - Closing the window hides it to the tray. Quit from the tray menu.
 - "Start Kikho when I sign in to this computer" is switched on the first time an installed copy opens. Untick it in the window's Settings box and the choice is kept.
+
+## Look
+
+Since 2026-12 the window matches the website: the same dark palette, the logo's amber (`#e8a44a`, near-black text on amber buttons), the Jersey 10 font and the Kikho logo at the top. The font files (`src/fonts/`, SIL Open Font License) and `src/kikho-logo.svg` sit next to `src/index.html`, so nothing is loaded from the internet. The app icon in `src-tauri/icons/` is the logo's keycap on a dark rounded square, made with `tauri icon` from a 1024px picture; the tray and menu bar use the same icon.
 
 ## Signing in
 
@@ -25,7 +29,7 @@ The window signs in with your Kikho email and password, registers this computer,
 
 Creating an account from the window shows one line under the button: creating an account means agreeing to the Terms of Use and Privacy Policy, with links that open both pages in the browser. The app then sends `accept_terms: true`, which the backend requires since 2026-11. KeyCount 0.2.x does not send it, so creating an account from those versions is refused with a sentence pointing to the website. Signing in works from every version.
 
-These messages are in version 0.2.2 and later. Older versions keep working and show the backend's text with its status code instead.
+These messages are in Kikho 0.3.0 and later. KeyCount 0.2.1 and older keep working and show the backend's text with its status code instead.
 
 ## Version reporting and update check
 

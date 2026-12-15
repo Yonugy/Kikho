@@ -1,11 +1,16 @@
 import PublicNav from "./PublicNav";
 import PublicFooter from "./PublicFooter";
+import TypingDemo from "./features/TypingDemo";
 
 // Specs page (2026-09-13 phase 2). Content here is pulled from the root
 // README and the design doc, not invented -- see each section's grouping
 // below for what it maps to (agent behavior, dashboard views, privacy
 // posture). Keep this in sync with the root README if either changes;
 // they're describing the same underlying behavior from two angles.
+// 2026-12: the "Try it" demo at the top (features/TypingDemo.tsx), and
+// four lines corrected to match the Kikho desktop app (it replaced the
+// Python agent): app instead of agent, per-app on Windows too, no key
+// categories, no setting to switch per-key counts off.
 export default function FeaturesPage() {
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -16,15 +21,16 @@ export default function FeaturesPage() {
           What Kikho does
         </h1>
         <p style={{ fontSize: 15, margin: "0 0 40px", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-          Three pieces working together: a small background agent on your
-          machine, a backend that stores what it syncs, and a dashboard to
-          look at it.
+          Three pieces working together: the Kikho app on your computer, a
+          backend that stores what it syncs, and a dashboard to look at it.
         </p>
+
+        <TypingDemo />
 
         <FeatureSection title="Tracking">
           <FeatureItem
             title="Keystrokes and clicks, counted locally"
-            body="A background agent hooks your keyboard and mouse and buckets activity per minute. It never logs the actual characters you type, only counts and coarse categories like letter, digit, symbol, modifier, and backspace."
+            body="The Kikho app runs in the background, listens to your keyboard and mouse, and adds up activity per minute. It never logs the characters you type, only how many keystrokes, backspaces and clicks, and how far the mouse moved."
           />
           <FeatureItem
             title="Idle detection"
@@ -33,7 +39,7 @@ export default function FeaturesPage() {
           <FeatureItem
             title="Per-app awareness"
             body={
-              'On macOS, the agent detects which app is in the foreground and attributes each minute\'s activity to it, powering the dashboard\'s per-app breakdown. Falls back to "unknown" where that detection isn\'t available.'
+              'On Windows and macOS, the app notes which app is in front when you type, so the dashboard can show a per-app breakdown. If it can\'t tell, the activity is counted under "unknown".'
             }
           />
         </FeatureSection>
@@ -59,8 +65,8 @@ export default function FeaturesPage() {
             body="Send a request by username, accept or decline incoming ones, and manage your friends list from its own tab."
           />
           <FeatureItem
-            title="Opt-in public profile"
-            body="Turn on a shareable /u/yourname page with your totals and streaks, off by default. Nothing about you is visible to anyone else until you turn it on."
+            title="Choose who sees your profile"
+            body="Your shareable /u/yourname page shows your totals and streaks to everyone, only your friends, or only you. New accounts start with friends only."
           />
         </FeatureSection>
 
@@ -71,7 +77,7 @@ export default function FeaturesPage() {
           />
           <FeatureItem
             title="Per-key stats stay local"
-            body="The agent can optionally track which physical key you pressed most (for your own curiosity, viewable in the dashboard's Keys tab), but that breakdown is stored locally only and is never part of what syncs to the backend. Turn it off entirely if you'd rather not track it at all."
+            body="The app also counts which physical key you pressed, for your own curiosity in the dashboard's Keys tab. That breakdown is stored only on your computer and is never part of what syncs to the backend."
           />
         </FeatureSection>
       </main>

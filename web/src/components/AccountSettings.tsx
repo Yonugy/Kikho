@@ -122,7 +122,7 @@ function EmailCard({ settings }: { settings: Settings }) {
         <>
           <Hint>
             Open the link we emailed you to verify this address. Until then you won't appear on the global
-            leaderboard, and friend requests and the public profile stay locked.
+            leaderboard, friend requests stay locked, and nobody else can see your profile stats.
           </Hint>
           <div>
             <button onClick={handleResend} disabled={resend.busy} style={quietButton}>
@@ -520,7 +520,7 @@ const primaryButton: React.CSSProperties = {
   border: "none",
   borderRadius: 6,
   padding: "8px 14px",
-  color: "#ffffff",
+  color: "var(--accent-ink)",
   fontSize: 13,
   fontWeight: 600,
   cursor: "pointer",

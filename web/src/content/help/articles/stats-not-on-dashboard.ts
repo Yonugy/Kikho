@@ -26,7 +26,7 @@ export default {
       type: "list",
       items: [
         "**could not reach the backend**: no internet, or the server is waking up. The server sleeps when nobody has used it for a while and can take up to about a minute to wake. The app tries again every minute and keeps the counts until it works.",
-        "**This device was removed from your account. Sign in again.** (every Kikho version and KeyCount 0.2.2; older versions say `sync failed (401)`): this computer was removed in the website's Settings, or the account was deleted. Sign in again in the app.",
+        "**This device was removed from your account. Sign in again.** (Kikho 0.3.0 and later; the older KeyCount app says `sync failed (401)`): this computer was removed in the website's Settings, or the account was deleted. Sign in again in the app.",
       ],
     },
     { type: "note", text: "Per-key counts are never uploaded. The website's Keys tab reads them straight from the app on the same computer. See [The Keys tab and its access code](/help/keys-tab-access-code)." },

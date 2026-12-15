@@ -8,12 +8,21 @@ dashboard to look at it. This file covers **running the whole thing
 together** — see `backend/README.md`, `web/README.md`, and
 `tauri/README.md` for the deeper docs on each piece.
 
+**Where the project stands** (what is live, what is done, what is still
+open) is in [`ROADMAP.md`](ROADMAP.md).
+
+## Live
+
+- Website: `https://kikho.app` (Vercel). Privacy Policy at `/privacy`, Terms of Use at `/terms`.
+- Backend: `https://keycount.onrender.com` (Render), database on Neon, emails through Brevo.
+- Desktop app: Kikho v0.3.0 for Windows and macOS, from the [Releases page](https://github.com/Yonugy/kikho/releases) or `https://kikho.app/download`. From v0.3.0 it checks for newer releases itself.
+
 ## The pieces
 
 | Piece | What it is | Command | Where |
 |---|---|---|---|
-| **Agent (Python)** | The original agent. Tracks keystrokes/clicks locally, optionally syncs them | `python3 agent.py` | this folder |
-| **Agent (Tauri/Rust)** | Newer agent, same local DB/API, tray + autostart instead of a terminal window | `cargo tauri dev` | `tauri/src-tauri/` |
+| **Desktop app (Tauri/Rust)** | The Kikho app people install. Tray, start at login, sign-in window, local Keys API | `cargo tauri dev` | `tauri/src-tauri/` |
+| **Agent (Python, legacy)** | The original agent. No longer released or maintained, kept for reference | `python3 agent.py` | this folder |
 | **Backend** | Go API + Postgres — stores synced data, serves stats | `go run .` | `backend/` |
 | **Dashboard** | The web UI (Today/History/Keys views) | `npm run dev` | `web/` |
 
@@ -31,21 +40,18 @@ Tauri app (Kikho 0.3.0 and later) keeps its own in a `Kikho` folder and
 copies the `KeyCount` one across once, the first time it opens, so
 registration, token and history carry over.
 
-- **`agent.py` (Python)** — the original, most-tested agent. Runs in a
-  terminal window, prints a live count. This is the one the rest of this
-  README defaults to, and the one with packaged release builds (see
-  "Get a packaged build" below).
-- **`tauri/` (Rust/Tauri)** — the newer agent: lives in the tray
-  instead of a terminal, has an actual window for sign-in/status, and can
-  start at login. Same tracking logic and local API underneath. As of
-  now it's verified on Linux (build, tests, local API) and type-checks
-  against the real macOS APIs, but real keyboard/mouse hooks, the tray
-  icon, autostart, and installers haven't been verified on an actual Mac
-  or Windows machine yet — treat it as the one to develop against, not
-  yet the one to rely on day to day.
+- **`tauri/` (Rust/Tauri)** — the Kikho desktop app, and the only one
+  released. Lives in the tray, has a window for sign-in and status, starts
+  at login, reports its version and checks for updates. Works on Windows.
+  On macOS keystroke counting was reported not working with v0.2.1 (see
+  `ROADMAP.md`, "Open problems").
+- **`agent.py` (Python, legacy)** — the original agent. Runs in a terminal
+  and prints a live count. No longer released and not maintained. It does
+  not accept the Terms of Use, so it cannot create accounts any more
+  (signing in still works), and it never reports a version.
 
-If you just want Kikho working reliably right now, use `agent.py`
-below. If you're working on the agent itself, use the Tauri one.
+Use the Tauri app. The Python agent is only useful for looking at how
+things started.
 
 ## Running everything (first time)
 
@@ -80,21 +86,28 @@ Leave this running too. It prints a URL (usually `http://localhost:5173`)
 there the first time (this creates the same kind of account
 `agent.py --register` would).
 
-**Terminal 3 — agent.** Pick one of the two:
-
-Python agent:
-
-```bash
-python3 agent.py --register   # first time only, links this machine
-python3 agent.py              # normal run: tracks + auto-syncs every 60s
-```
-
-Tauri agent (needs Rust and the Tauri CLI — see `tauri/README.md`):
+**Terminal 3 — desktop app** (needs Rust and the Tauri CLI — see
+`tauri/README.md`):
 
 ```bash
 cd tauri/src-tauri
 cargo tauri dev
 ```
+
+The app signs in to the live backend (`https://keycount.onrender.com`)
+by default, development builds included. To point it at your local
+backend, quit it and set the address in its data file (the path is shown
+at the bottom of its window), then start it again:
+
+```bash
+sqlite3 "<data file>" "INSERT OR REPLACE INTO settings (key, value) VALUES ('backend_url', 'http://localhost:8080')"
+```
+
+Delete that row (`DELETE FROM settings WHERE key = 'backend_url'`) to go
+back to the live backend.
+
+The legacy Python agent still runs (`python3 agent.py --register`, then
+`python3 agent.py`), but it cannot create new accounts.
 
 It opens a small window to sign in (same account, same `--register`
 flow but through the UI), then minimizes to the tray and keeps tracking
@@ -152,13 +165,20 @@ git tag v0.3.0
 git push origin v0.3.0
 ```
 
-It attaches `Kikho_v0.3.0.exe` (Windows) and `Kikho_v0.3.0.dmg`
+It attaches `Kikho_v<tag>.exe` (Windows) and `Kikho_v<tag>.dmg`
 (macOS, Apple silicon and Intel) to a pre-release on the
 [Releases page](https://github.com/Yonugy/kikho/releases). Releases up
 to v0.2.x are named `KeyCount_v...` and stay as they are. Untick
 "pre-release" on GitHub once it has been tested to make it the latest
-release. You can also run the workflow by hand from the Actions tab,
-which builds the installers without creating a release.
+release: only then do the download page, the dashboard's update banner
+and the apps' own update check offer it. You can also run the workflow
+by hand from the Actions tab, which builds the installers without
+creating a release.
+
+Before tagging a new version, raise `version` in both
+`tauri/src-tauri/tauri.conf.json` and `tauri/src-tauri/Cargo.toml` to
+match the tag (v0.3.1 means `0.3.1`), or the app reports the wrong
+version.
 
 The installers are unsigned and not notarized, so Windows SmartScreen or
 macOS Gatekeeper will warn before opening one the first time.

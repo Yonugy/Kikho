@@ -105,7 +105,7 @@ export default function ArcadeButton({
 
 const primaryStyle: CSSProperties = {
   background: "var(--accent)",
-  color: "#ffffff",
+  color: "var(--accent-ink)",
   textDecoration: "none",
   fontSize: 15,
   fontWeight: 600,

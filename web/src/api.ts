@@ -4,7 +4,7 @@
 
 export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
-// The storage keys keep the old Kikho names on purpose: renaming them
+// The storage keys keep the old KeyCount names on purpose: renaming them
 // would sign everyone out of the website.
 const TOKEN_KEY = "keycount_token";
 const REFRESH_TOKEN_KEY = "keycount_refresh_token";
@@ -210,10 +210,10 @@ export type Range = "today" | "week" | "month" | "all";
 // --- leaderboards & public profiles (2026-09-02) --------------------------
 
 // Global rankings -- every registered user, no friendship gating (see
-// leaderboards.go's own note on that scope decision). `public_profile`
-// on each entry is what a UI uses to decide whether that row should link
-// anywhere -- an entry with public_profile: false has no profile page to
-// show (fetchPublicProfile would just 404 for them).
+// leaderboards.go's own note on that scope decision). Every name links
+// to its profile page (2026-12): a profile the viewer may not see still
+// shows the username and join date. `public_profile` is true when that
+// user's profile visibility is "everyone".
 export interface LeaderboardEntry {
   rank: number;
   username: string;
@@ -228,15 +228,17 @@ export type LeaderboardWindow = "daily" | "weekly" | "alltime";
 // includes (you plus your accepted friends).
 export type LeaderboardScope = "global" | "friends";
 
+// Who can see your profile page (2026-12, backend migration 00005).
+// New accounts start as "friends".
+export type ProfileVisibility = "everyone" | "friends" | "only_me";
+
 export interface Settings {
   username: string;
+  // Kept for older code: true only when profile_visibility is "everyone".
   public_profile: boolean;
-  // Added 2026-09-02, second time the same day -- the authenticated
-  // "Profile" tab needs this regardless of public_profile (unlike
-  // PublicProfile below, which is fetched from a route that 404s while
-  // private -- exactly the case this field exists to route around), and
-  // /v1/me/settings was already the endpoint returning your own account-
-  // identity fields, so it grew this rather than a new one-off endpoint.
+  profile_visibility: ProfileVisibility;
+  // Added 2026-09-02 for the authenticated "Profile" tab, which shows
+  // your own username and join date whatever your visibility setting.
   member_since: string; // YYYY-MM-DD
   // Added 2026-11 for the Account section of Settings and the "verify
   // your email" banner. pending_email is the address a not-yet-confirmed
@@ -258,9 +260,25 @@ export interface Device {
   app_version: string | null;
 }
 
+// What /u/:username gets (2026-12). The owner, and whoever the owner's
+// visibility setting allows, get the full profile. Everyone else gets
+// RestrictedProfile: the username and join date only. visibility is the
+// owner's setting as this viewer should see it (an owner with an
+// unverified email shows as "only_me" to others).
+export type ProfileResponse = PublicProfile | RestrictedProfile;
+
+export interface RestrictedProfile {
+  username: string;
+  member_since: string; // YYYY-MM-DD
+  visibility: ProfileVisibility;
+  restricted: true;
+}
+
 export interface PublicProfile {
   username: string;
   member_since: string; // YYYY-MM-DD
+  visibility: ProfileVisibility;
+  restricted: false;
   total_keystrokes: number;
   total_clicks: number;
   active_minutes: number;
@@ -361,19 +379,42 @@ export function fetchSettings() {
   return request<Settings>("/v1/me/settings");
 }
 
-export function updatePublicProfile(publicProfile: boolean) {
+export function updateProfileVisibility(visibility: ProfileVisibility) {
   return request<Settings>("/v1/me/settings", {
     method: "PATCH",
-    body: JSON.stringify({ public_profile: publicProfile }),
+    body: JSON.stringify({ profile_visibility: visibility }),
   });
 }
 
-// Deliberately callable with nobody signed in -- request() only attaches
-// an Authorization header when a token happens to be present, and the
-// backend's handlePublicProfile doesn't require one at all (see its own
-// comment: that's the entire point of a "public" profile page).
-export function fetchPublicProfile(username: string) {
-  return request<PublicProfile>(`/v1/users/${encodeURIComponent(username)}/public-profile?today=${localToday()}`);
+// True when the saved access token's expiry time has passed (or is about
+// to). Only reads the token's own "exp" field, nothing is checked here.
+function accessTokenExpired(): boolean {
+  const token = getToken();
+  if (!token) return false;
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof payload.exp === "number" && payload.exp * 1000 < Date.now() + 10_000;
+  } catch {
+    return false;
+  }
+}
+
+// Callable with nobody signed in. When someone is signed in, request()
+// sends their token so a friend (or the owner) sees the full profile.
+// The backend never answers 401 here, it treats an expired token as
+// "signed out", so request() would never refresh it on its own. That
+// would show a friend "only friends can see this" once their 15 minute
+// access token ran out, so an expired token is refreshed first. If that
+// refresh fails the visitor simply carries on signed out.
+export async function fetchPublicProfile(username: string) {
+  if (getRefreshToken() && accessTokenExpired()) {
+    try {
+      await refreshAccessToken();
+    } catch {
+      // refreshAccessToken already cleared the session
+    }
+  }
+  return request<ProfileResponse>(`/v1/users/${encodeURIComponent(username)}/public-profile?today=${localToday()}`);
 }
 
 export function fetchFriends() {

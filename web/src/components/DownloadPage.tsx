@@ -266,7 +266,7 @@ function DownloadCard({ os, asset, loaded }: { os: OS; asset?: Asset; loaded: bo
             border: "1px solid var(--accent)",
             borderRadius: 6,
             padding: "9px 16px",
-            color: "#ffffff",
+            color: "var(--accent-ink)",
             fontSize: 14,
             fontWeight: 600,
             textDecoration: "none",

@@ -38,7 +38,7 @@ export default function HistoryView() {
                 onClick={() => setMetric(m.value)}
                 style={{
                   background: active ? "var(--accent)" : "var(--surface-1)",
-                  color: active ? "#ffffff" : "var(--text-secondary)",
+                  color: active ? "var(--accent-ink)" : "var(--text-secondary)",
                   border: "1px solid " + (active ? "var(--accent)" : "var(--border)"),
                   borderRadius: 6,
                   padding: "6px 12px",

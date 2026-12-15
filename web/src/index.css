@@ -1,7 +1,7 @@
 /* Design tokens from the dataviz skill's validated reference palette
-   (references/palette.md) -- dark-first per the system design doc's
-   "monkeytype-style, dark-mode-first" direction, with a real light theme
-   too (not an inverted hack). */
+   (references/palette.md). Dark only since 2026-12 (his decision with the
+   new logo): the light theme was removed, so every visitor sees the dark
+   look whatever their system setting. */
 
 :root {
   color-scheme: dark;
@@ -12,23 +12,13 @@
   --text-muted: #898781;
   --gridline: #2c2c2a;
   --baseline: #383835;
-  /* Accent re-themed blue -> orange, 2026-09-16, at the user's request,
-     sitewide (this token drives every chart, button, and link across
-     the whole app, not just the marketing pages -- see the dataviz
-     skill's "single accent hue throughout" pattern already in use here,
-     confirmed by grepping for var(--accent) before touching this).
-     Picked and checked with the same contrast tooling the skill ships
-     (scripts/validate_palette.js's contrast() and validateOrdinal()),
-     targeting the outgoing blue's own numbers rather than a fresh
-     standard: white text on this background needs to clear roughly what
-     white-on-#3987e5 cleared (3.64:1), and the color as text on --plane
-     needs to clear roughly what #3987e5 cleared there (5.34:1). Bright
-     oranges look great as text but crater the white-on-background number
-     (a #f7.. orange reads ~2.3-2.6:1 with white on it -- too low for the
-     button text that leans on this token everywhere), so this landed
-     more saturated/less bright than a first guess would suggest. */
-  --accent: #de5f08; /* white-on-bg 3.65:1, text-vs-plane 5.32:1 */
-  --accent-dim: #85421e; /* = --seq-2 below; unused by any component today, kept for parity with the old token */
+  /* Accent: the amber of the Kikho logo's keycap (2026-12, his choice,
+     was orange #de5f08). Amber is light, so text ON it is near-black
+     (--accent-ink, 8.6:1); white on amber would only be 2.1:1. As text
+     or lines on the page background it reads at 9.1:1. */
+  --accent: #e8a44a;
+  --accent-ink: #1a1308;
+  --accent-dim: #9d6717; /* = --seq-3 below */
   --success: #0ca30c;
   --border: rgba(255, 255, 255, 0.1);
   /* Same border color at higher opacity -- for a card that's a large,
@@ -39,80 +29,77 @@
      tab's activity-calendar card specifically. */
   --border-strong: rgba(255, 255, 255, 0.32);
 
-  /* Sequential orange ramp for the heatmap (lightest = least activity),
-     re-themed the same day as --accent above. Checked with
-     validateOrdinal(): lightness climbs monotonically step to step with
-     every adjacent gap over the 0.06 OKLCH-L floor, and it's a single
-     hue throughout (4 degrees of hue drift end to end). The one check it
-     doesn't clear is the lightest step's contrast against the chart
-     surface (1.74:1, floor is 2:1) -- the outgoing blue ramp didn't
-     clear that floor either (1.76:1), so this isn't a new gap, it's the
-     same "near-zero activity nearly blends into the surface" look the
-     ramp always had, now in orange. */
+  /* Sequential amber ramp for the heatmap and charts (darkest = least
+     activity), 2026-12 with the amber accent. One hue (OKLCH 71 degrees)
+     with lightness climbing evenly from step 1 to the accent itself. */
   --seq-0: var(--surface-1);
-  --seq-1: #653620;
-  --seq-2: #85421e;
-  --seq-3: #a95019;
-  --seq-4: #cc5e14;
-  --seq-5: #f0710f;
+  --seq-1: #5a3b0e;
+  --seq-2: #7b5113;
+  --seq-3: #9d6717;
+  --seq-4: #c2832b;
+  --seq-5: #e8a44a;
 
-  /* readable label ink for text drawn directly on a --seq-N fill (the
-     keyboard heatmap) -- every seq step in dark mode is dark enough that
-     white works throughout; the light theme's ramp crosses from light to
-     fairly saturated, so it switches partway down. Chosen per-step so the
-     component never has to branch on theme itself. */
+  /* Readable label ink on each step (the keyboard heatmap): white on the
+     dark steps, near-black on the two light ones. */
   --seq-0-ink: var(--text-muted);
   --seq-1-ink: #ffffff;
   --seq-2-ink: #ffffff;
   --seq-3-ink: #ffffff;
-  --seq-4-ink: #ffffff;
-  --seq-5-ink: #ffffff;
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    color-scheme: light;
-    --surface-1: #fcfcfb;
-    --plane: #f9f9f7;
-    --text-primary: #0b0b0b;
-    --text-secondary: #52514e;
-    --text-muted: #898781;
-    --gridline: #e1e0d9;
-    --baseline: #c3c2b7;
-    /* Same orange re-theme as the dark block above, light-mode step:
-       white-on-bg 4.95:1, text-vs-plane 4.69:1 -- both clear the
-       outgoing light blue's own numbers (4.42:1 / 4.19:1). */
-    --accent: #b85200;
-    --accent-dim: #f4b27b;
-    --success: #006300;
-    --border: rgba(11, 11, 11, 0.1);
-    --border-strong: rgba(11, 11, 11, 0.32);
-
-    --seq-0: var(--surface-1);
-    --seq-1: #fadcc2;
-    --seq-2: #f6bd8e;
-    --seq-3: #ef9652;
-    --seq-4: #e86e17;
-    --seq-5: #b6500c;
-
-    --seq-0-ink: var(--text-muted);
-    --seq-1-ink: var(--text-primary);
-    --seq-2-ink: var(--text-primary);
-    --seq-3-ink: var(--text-primary);
-    --seq-4-ink: #ffffff;
-    --seq-5-ink: #ffffff;
-  }
+  --seq-4-ink: var(--accent-ink);
+  --seq-5-ink: var(--accent-ink);
 }
 
 * {
   box-sizing: border-box;
 }
 
+/* Jersey 10 (2026-12, chosen after trying Bitcount Grid Double and
+   Single, Pixelify Sans, Tiny5, Handjet and VT323), a free pixel font
+   (SIL Open Font License, text in public/fonts/Jersey10-OFL.txt). The
+   files are served from this site, not Google Fonts, so no other
+   service sees visitors. Used for all text on the website.
+   --font-body is the old system font, the fallback while the font loads
+   or if it fails.
+
+   Two things on body below because of this font:
+   - font-size-adjust: Jersey 10 draws much smaller than other fonts at
+     the same size, so every size is scaled up to the height the old
+     system font had (0.53). Sizes in the code stay as they were.
+     Browsers without font-size-adjust (Chrome before 127, Safari
+     before 17) show the text smaller.
+   - font-synthesis-weight: it has one weight only, and a browser-made
+     bold smears a pixel font, so bold text keeps the same weight. */
+@font-face {
+  font-family: "Jersey 10";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(/fonts/jersey-10-latin-ext-400-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Jersey 10";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(/fonts/jersey-10-latin-400-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Jersey 10", var(--font-body);
+}
+
 body {
+  font-size-adjust: 0.53;
+  font-synthesis-weight: none;
   margin: 0;
   background: var(--plane);
   color: var(--text-primary);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-display);
 }
 
 #root {
@@ -120,8 +107,12 @@ body {
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font-family: inherit;
+  /* The browser's own form styles reset this, so ask for it again. */
+  font-size-adjust: inherit;
 }
 
 .tabular {
@@ -141,33 +132,41 @@ input {
    button are deliberately NOT covered here -- ArcadeButton.tsx has its
    own JS-driven hover lift that composes with its press animation, and
    DownloadPage's button mirrors it directly, since a CSS-only lift can't
-   coordinate with that pressed-state logic. */
+   coordinate with that pressed-state logic.
+   a.kc-button-link (2026-12): links that look like buttons (the Get
+   started card's Download, the profile page's Sign in to add) get the
+   same hover. Add the class to any such link. */
 button:not(:disabled),
 [role="button"]:not([aria-disabled="true"]),
-nav a {
+nav a,
+a.kc-button-link {
   transition: transform 0.12s ease, filter 0.12s ease;
 }
 button:not(:disabled):hover,
 [role="button"]:not([aria-disabled="true"]):hover,
-nav a:hover {
+nav a:hover,
+a.kc-button-link:hover {
   transform: translateY(-1px);
   filter: brightness(1.1);
 }
 button:not(:disabled):active,
 [role="button"]:not([aria-disabled="true"]):active,
-nav a:active {
+nav a:active,
+a.kc-button-link:active {
   transform: translateY(0);
   filter: brightness(0.97);
 }
 @media (prefers-reduced-motion: reduce) {
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
-  nav a {
+  nav a,
+  a.kc-button-link {
     transition: filter 0.12s ease;
   }
   button:not(:disabled):hover,
   [role="button"]:not([aria-disabled="true"]):hover,
-  nav a:hover {
+  nav a:hover,
+  a.kc-button-link:hover {
     transform: none;
   }
 }

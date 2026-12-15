@@ -31,12 +31,9 @@ const WINDOWS: { value: LeaderboardWindow; label: string }[] = [
 // stats, but there's no reason to pick a different number.
 const REFETCH_MS = 30_000;
 
-// Global leaderboard: every user with a public_profile has a link to their
-// profile page here (entries with public_profile: false render as plain
-// text -- there's nowhere to send that click, see api.ts's own note on the
-// field). This is a real <a href>, not client-side routing -- there's no
-// router in this app (see main.tsx), and App.tsx's own path check on load
-// is what renders PublicProfilePage.tsx for a /u/:username URL.
+// Every name links to its profile page (2026-12). What the page shows
+// depends on that user's visibility setting: a profile you may not see
+// still shows the username, join date and the friend button.
 export default function LeaderboardsView() {
   const location = useLocation();
   const [metric, setMetric] = useState<Metric>("keystrokes");
@@ -79,7 +76,7 @@ export default function LeaderboardsView() {
                 onClick={() => setMetric(m.value)}
                 style={{
                   background: active ? "var(--accent)" : "var(--surface-1)",
-                  color: active ? "#ffffff" : "var(--text-secondary)",
+                  color: active ? "var(--accent-ink)" : "var(--text-secondary)",
                   border: "1px solid " + (active ? "var(--accent)" : "var(--border)"),
                   borderRadius: 6,
                   padding: "6px 12px",
@@ -216,20 +213,16 @@ export default function LeaderboardsView() {
                   {entry.rank}
                 </span>
                 <span style={{ color: "var(--text-primary)", fontWeight: isMe ? 600 : 400 }}>
-                  {entry.public_profile ? (
-                    <Link
+                  <Link
                     to={`/u/${encodeURIComponent(entry.username)}`}
                     data-click-sound
                     state={{ from: location.pathname + location.search }}
-                      style={{ color: "inherit", textDecoration: "none" }}
-                      onMouseEnter={(e) => (e.currentTarget.style.textDecoration = "underline")}
-                      onMouseLeave={(e) => (e.currentTarget.style.textDecoration = "none")}
-                    >
-                      {entry.username}
-                    </Link>
-                  ) : (
-                    entry.username
-                  )}
+                    style={{ color: "inherit", textDecoration: "none" }}
+                    onMouseEnter={(e) => (e.currentTarget.style.textDecoration = "underline")}
+                    onMouseLeave={(e) => (e.currentTarget.style.textDecoration = "none")}
+                  >
+                    {entry.username}
+                  </Link>
                   {isMe && <span style={{ color: "var(--text-muted)", fontWeight: 400 }}> (you)</span>}
                 </span>
                 <span className="tabular" style={{ color: "var(--text-secondary)" }}>

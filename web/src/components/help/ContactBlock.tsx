@@ -17,7 +17,7 @@ export default function ContactBlock() {
       }}
     >
       <h2 id="help-contact-title" style={{ fontSize: 16, margin: 0, color: "var(--text-primary)" }}>
-        Still stuck? Contact me
+        Still stuck? Contact us
       </h2>
       <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "var(--text-secondary)" }}>
         Email{" "}

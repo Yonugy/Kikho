@@ -1,9 +1,13 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchSettings, fetchStats, fetchHistory } from "../api";
 import { fillDays } from "../utils";
 import StatTile from "./StatTile";
 import RefreshStatus from "./RefreshStatus";
 import Heatmap from "./Heatmap";
+import ProfileLinkRow from "./ProfileLinkRow";
+import { visibilitySummary } from "../lib/profileVisibility";
+import ShareCardPanel from "./ShareCardPanel";
 
 interface MyProfileViewProps {
   onManageVisibility: () => void;
@@ -22,9 +26,10 @@ const HISTORY_WINDOW_DAYS = 90;
 
 // Added 2026-09-02 (third time the same day) -- until now the only place
 // to see "your own profile" was /u/:username, but that page 404s while
-// public_profile is off, so there was no way to check what it'll look
+// public_profile was off, so there was no way to check what it'll look
 // like, or just see your own headline numbers, without going public
-// first. This tab is authenticated instead: it reads your own
+// first. (Since 2026-12 /u/:username shows you your own stats whatever
+// your visibility setting.) This tab is authenticated instead: it reads your own
 // username/member_since (now on GET /v1/me/settings regardless of the
 // toggle -- see that endpoint's own comment) and your all-time stats
 // (the same GET /v1/me/stats?range=all every other tab already uses), so
@@ -52,6 +57,9 @@ export default function MyProfileView({ onManageVisibility }: MyProfileViewProps
     refetchInterval: REFETCH_MS,
   });
 
+  // Share card panel (2026-12).
+  const [sharing, setSharing] = useState(false);
+
   const settings = settingsQuery.data;
   const stats = statsQuery.data;
   const filledDays = historyQuery.data ? fillDays(historyQuery.data, HISTORY_WINDOW_DAYS) : undefined;
@@ -75,13 +83,31 @@ export default function MyProfileView({ onManageVisibility }: MyProfileViewProps
             <h1 style={{ fontSize: 22, margin: 0, color: "var(--text-primary)" }}>Profile</h1>
           )}
         </div>
-        <RefreshStatus
-          data={stats}
-          dataUpdatedAt={statsQuery.dataUpdatedAt}
-          isFetching={statsQuery.isFetching}
-          onRefresh={() => statsQuery.refetch()}
-        />
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <RefreshStatus
+            data={stats}
+            dataUpdatedAt={statsQuery.dataUpdatedAt}
+            isFetching={statsQuery.isFetching}
+            onRefresh={() => statsQuery.refetch()}
+          />
+          <button
+            onClick={() => setSharing(true)}
+            style={{
+              background: "var(--accent)",
+              border: "1px solid var(--accent)",
+              borderRadius: 6,
+              padding: "6px 12px",
+              color: "var(--accent-ink)",
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            Share card
+          </button>
+        </div>
       </div>
+      {sharing && <ShareCardPanel onClose={() => setSharing(false)} />}
 
       {loading && <div style={{ color: "var(--text-muted)" }}>Loading...</div>}
       {error && <div style={{ color: "#e34948" }}>Couldn't load your profile.</div>}
@@ -152,10 +178,14 @@ export default function MyProfileView({ onManageVisibility }: MyProfileViewProps
             flexWrap: "wrap",
           }}
         >
-          <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-            {settings.public_profile
-              ? "Your profile is public -- anyone with the link can view this page."
-              : "Your profile is private -- only you can see this page right now."}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, flex: "1 1 300px", minWidth: 0 }}>
+            <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>
+              {visibilitySummary(settings.profile_visibility, settings.email_verified)}
+            </div>
+            {/* Share your profile (2026-12). Shown for every visibility
+                choice: a private page still shows your username and lets
+                people send a friend request. */}
+            <ProfileLinkRow username={settings.username} />
           </div>
           <button
             onClick={onManageVisibility}

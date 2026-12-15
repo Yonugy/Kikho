@@ -32,7 +32,7 @@ export default function VerifyEmailPage() {
     return (
       <AuthCard title="Email verified">
         <p style={authNoteStyle}>
-          Thanks, your email is confirmed. Leaderboards, friends and the public profile are now
+          Thanks, your email is confirmed. Leaderboards, friends and profile sharing are now
           unlocked.
         </p>
         <Link to={next.to} style={authButtonStyle} data-click-sound>

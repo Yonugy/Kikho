@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { friendErrorText } from "../lib/friendErrors";
+import ProfileLinkRow from "./ProfileLinkRow";
+import { visibilityLabel } from "../lib/profileVisibility";
 import {
+  fetchSettings,
   fetchFriends,
   sendFriendRequest,
   acceptFriendRequest,
   declineFriendRequest,
   removeFriend,
-  ApiError,
   type FriendEntry,
 } from "../api";
 
@@ -24,16 +27,30 @@ import {
 // round trip per action to matter, and invalidate-on-success is a lot
 // less code to get wrong than reproducing the backend's request/accept/
 // decline logic three times over on the client.
-export default function FriendsView() {
+interface FriendsViewProps {
+  // Opens Settings, where you choose who can see your profile.
+  onManageVisibility: () => void;
+}
+
+export default function FriendsView({ onManageVisibility }: FriendsViewProps) {
   const queryClient = useQueryClient();
   const [usernameInput, setUsernameInput] = useState("");
   const [requestError, setRequestError] = useState<string | null>(null);
   const [requestSuccess, setRequestSuccess] = useState<string | null>(null);
 
+  // staleTime 0 (2026-12): coming back to this tab always reloads the
+  // lists, so a request sent or cancelled in another tab (for example
+  // from a profile page) shows up straight away.
   const friendsQuery = useQuery({
     queryKey: ["friends"],
     queryFn: fetchFriends,
+    staleTime: 0,
   });
+  const settingsQuery = useQuery({ queryKey: ["settings"], queryFn: fetchSettings });
+  const settings = settingsQuery.data;
+  // Shown above the lists when Decline, Cancel or Remove fails (for
+  // example because the other tab already did it).
+  const [listError, setListError] = useState<string | null>(null);
 
   function invalidate() {
     queryClient.invalidateQueries({ queryKey: ["friends"] });
@@ -49,7 +66,8 @@ export default function FriendsView() {
     },
     onError: (err) => {
       setRequestSuccess(null);
-      setRequestError(err instanceof ApiError ? err.message : "Couldn't send that request -- try again.");
+      setRequestError(friendErrorText(err));
+      invalidate();
     },
   });
 
@@ -64,18 +82,23 @@ export default function FriendsView() {
       invalidate();
     },
     onError: (err) => {
-      setAcceptError(err instanceof ApiError ? err.message : "Couldn't accept that request -- try again.");
+      setAcceptError(friendErrorText(err));
+      invalidate();
     },
   });
 
   const declineMutation = useMutation({
     mutationFn: (username: string) => declineFriendRequest(username),
-    onSuccess: invalidate,
+    onSuccess: () => setListError(null),
+    onError: (err) => setListError(friendErrorText(err)),
+    onSettled: invalidate,
   });
 
   const removeMutation = useMutation({
     mutationFn: (username: string) => removeFriend(username),
-    onSuccess: invalidate,
+    onSuccess: () => setListError(null),
+    onError: (err) => setListError(friendErrorText(err)),
+    onSettled: invalidate,
   });
 
   function handleSendRequest(e: React.FormEvent) {
@@ -88,6 +111,9 @@ export default function FriendsView() {
   }
 
   const data = friendsQuery.data;
+  // Dimmed with a "not allowed" cursor until a username is typed (2026-12),
+  // so it looks as unavailable as it is.
+  const sendDisabled = sendMutation.isPending || !usernameInput.trim();
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 28, maxWidth: 560 }}>
@@ -103,7 +129,12 @@ export default function FriendsView() {
             onChange={(e) => setUsernameInput(e.target.value)}
             style={inputStyle}
           />
-          <button type="submit" disabled={sendMutation.isPending || !usernameInput.trim()} style={buttonStyle}>
+          <button
+            type="submit"
+            disabled={sendDisabled}
+            title={usernameInput.trim() ? undefined : "Type a username first"}
+            style={{ ...buttonStyle, opacity: sendDisabled ? 0.5 : 1, cursor: sendDisabled ? "not-allowed" : "pointer" }}
+          >
             {sendMutation.isPending ? "..." : "Send request"}
           </button>
         </form>
@@ -115,6 +146,7 @@ export default function FriendsView() {
       {friendsQuery.isError && <div style={{ color: "#e34948" }}>Couldn't load your friends.</div>}
 
       {acceptError && <div style={{ fontSize: 13, color: "#e34948" }}>{acceptError}</div>}
+      {listError && <div style={{ fontSize: 13, color: "#e34948" }}>{listError}</div>}
 
       {data && data.incoming_requests.length > 0 && (
         <FriendListSection
@@ -166,6 +198,27 @@ export default function FriendsView() {
           )}
         />
       )}
+
+      {/* Invite friends with your profile link (2026-12). */}
+      {settings && (
+        <section>
+          <h2 style={{ fontSize: 15, color: "var(--text-secondary)", fontWeight: 600, margin: "0 0 8px" }}>
+            Invite friends
+          </h2>
+          {/* Shown for every visibility choice: a private page still
+              shows your username and lets people send a request. */}
+          <p style={{ margin: "0 0 10px", fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
+            Share your profile link. Anyone who opens it can send you a friend request.
+          </p>
+          <ProfileLinkRow username={settings.username} />
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginTop: 10 }}>
+            <p style={{ margin: 0, fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
+              Who can see your stats: {visibilityLabel(settings.profile_visibility)}
+            </p>
+            <SmallButton label="Change" onClick={onManageVisibility} />
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -209,20 +262,18 @@ function FriendListSection({ title, entries, emptyMessage, renderActions }: Frie
               }}
             >
               <span style={{ color: "var(--text-primary)" }}>
-                {entry.public_profile ? (
-                  <Link
-                    to={`/u/${encodeURIComponent(entry.username)}`}
-                    data-click-sound
-                    state={{ from: location.pathname + location.search }}
-                    style={{ color: "inherit", textDecoration: "none" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.textDecoration = "underline")}
-                    onMouseLeave={(e) => (e.currentTarget.style.textDecoration = "none")}
-                  >
-                    {entry.username}
-                  </Link>
-                ) : (
-                  entry.username
-                )}
+                {/* Every name links to its profile page (2026-12). What
+                    it shows depends on that user's visibility setting. */}
+                <Link
+                  to={`/u/${encodeURIComponent(entry.username)}`}
+                  data-click-sound
+                  state={{ from: location.pathname + location.search }}
+                  style={{ color: "inherit", textDecoration: "none" }}
+                  onMouseEnter={(e) => (e.currentTarget.style.textDecoration = "underline")}
+                  onMouseLeave={(e) => (e.currentTarget.style.textDecoration = "none")}
+                >
+                  {entry.username}
+                </Link>
               </span>
               <div style={{ display: "flex", gap: 6 }}>{renderActions(entry)}</div>
             </div>
@@ -250,7 +301,7 @@ function SmallButton({ label, onClick, disabled, accent }: SmallButtonProps) {
         border: "1px solid " + (accent ? "var(--accent)" : "var(--border)"),
         borderRadius: 6,
         padding: "5px 10px",
-        color: accent ? "#ffffff" : "var(--text-secondary)",
+        color: accent ? "var(--accent-ink)" : "var(--text-secondary)",
         fontSize: 12,
         cursor: disabled ? "default" : "pointer",
         opacity: disabled ? 0.6 : 1,
@@ -277,7 +328,7 @@ const buttonStyle: React.CSSProperties = {
   border: "none",
   borderRadius: 6,
   padding: "10px 14px",
-  color: "#ffffff",
+  color: "var(--accent-ink)",
   fontSize: 14,
   fontWeight: 600,
   cursor: "pointer",

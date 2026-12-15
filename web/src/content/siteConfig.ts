@@ -1,6 +1,6 @@
 // Settings for the Help Center and download page (2026-11).
 
-// The support address. Every "Contact me" link on the site (Help Center,
+// The support address. Every "Contact us" link on the site (Help Center,
 // help articles, download page) reads it from here.
 export const SUPPORT_EMAIL = "chamoisly@gmail.com";
 

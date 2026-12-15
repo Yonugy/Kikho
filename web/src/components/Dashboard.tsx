@@ -11,6 +11,8 @@ import FriendsView from "./FriendsView";
 import SoundToggle from "./SoundToggle";
 import VerifyEmailBanner from "./VerifyEmailBanner";
 import AppUpdateBanner from "./AppUpdateBanner";
+import GetStartedCard from "./GetStartedCard";
+import KikhoLogo from "./KikhoLogo";
 
 type Tab = "today" | "history" | "keys" | "leaderboards" | "friends" | "profile" | "settings";
 
@@ -68,7 +70,7 @@ export default function Dashboard() {
           {/* The name doubles as a link back to the landing page. */}
           <h1 style={{ fontSize: 20, margin: 0 }}>
             <Link to="/" style={{ color: "inherit", textDecoration: "none" }}>
-              Kikho
+              <KikhoLogo height={28} />
             </Link>
           </h1>
           <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
@@ -142,11 +144,13 @@ export default function Dashboard() {
         ))}
       </nav>
 
+      {/* Only while no computer is linked (2026-12). */}
+      {tab === "today" && <GetStartedCard />}
       {tab === "today" && <TodayView />}
       {tab === "history" && <HistoryView />}
       {tab === "keys" && <KeysView />}
       {tab === "leaderboards" && <LeaderboardsView />}
-      {tab === "friends" && <FriendsView />}
+      {tab === "friends" && <FriendsView onManageVisibility={() => setTab("settings")} />}
       {tab === "profile" && <MyProfileView onManageVisibility={() => setTab("settings")} />}
       {tab === "settings" && <SettingsView />}
     </div>

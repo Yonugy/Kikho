@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { getToken } from "../api";
 import CustomCursor from "./CustomCursor";
+import KikhoLogo from "./KikhoLogo";
 
 // Shared nav for the three public pages (Landing/Features/Download,
 // 2026-09-13 phase 2). Deliberately separate from Dashboard.tsx's own nav
@@ -60,7 +61,7 @@ export default function PublicNav({ variant = "auto" }: PublicNavProps) {
           fontWeight: 700,
         }}
       >
-        Kikho
+        <KikhoLogo height={26} />
       </Link>
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "10px 24px" }}>
         <Link to="/features" style={dark ? navLinkStyleDark : navLinkStyle}>
@@ -75,7 +76,7 @@ export default function PublicNav({ variant = "auto" }: PublicNavProps) {
         <Link
           to={signedIn ? "/app" : "/login"}
           style={{
-            color: "#ffffff",
+            color: "var(--accent-ink)",
             background: "var(--accent)",
             textDecoration: "none",
             fontSize: 13,

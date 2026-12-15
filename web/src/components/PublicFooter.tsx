@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { getToken } from "../api";
+import KikhoLogo from "./KikhoLogo";
 
 // Shared footer for the three public pages (Landing/Features/Download).
 // Same "auto" / "dark" split as PublicNav: "auto" follows the visitor's
@@ -75,7 +76,7 @@ export default function PublicFooter({ variant = "auto" }: PublicFooterProps) {
         }}
       >
         <div style={{ gridColumn: "span 2", maxWidth: 360 }}>
-          <div style={{ color: colors.brand, fontSize: 18, fontWeight: 700 }}>Kikho</div>
+          <KikhoLogo height={28} />
           <p style={{ color: colors.text, fontSize: 14, lineHeight: 1.55, margin: "8px 0 0" }}>
             Counts your keys and clicks. Never what you type.
           </p>

@@ -102,12 +102,11 @@ export default function LandingPage() {
             }}
           >
           <h1 style={{ fontSize: 40, margin: 0, color: "#ffffff", lineHeight: 1.15 }}>
-            <Typewriter text="Watch your typing add up." />
+            <Typewriter text="Watch Your Typing Add Up" />
           </h1>
           <p style={{ fontSize: 17, margin: 0, color: "rgba(255,255,255,0.75)", lineHeight: 1.5 }}>
-            Kikho tracks your keystrokes and clicks in the background,
-            keeps a streak going, and shows you the trend, without ever
-            logging what you actually typed.
+            A simple way to see how much you type each day. Kikho keeps
+            the count and leaves your words alone.
           </p>
 
           <div style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 12, flexWrap: "wrap" }}>
@@ -237,8 +236,8 @@ export default function LandingPage() {
             >
               <HowItWorksStep
                 n={1}
-                title="Install the agent"
-                body="Grab the packaged build for macOS or Windows, no Python setup required."
+                title="Install the app"
+                body="Download Kikho for Windows or macOS and run the installer. There is nothing else to set up."
               />
               <HowItWorksStep
                 n={2}
@@ -280,7 +279,7 @@ function HighlightCard({ icon, title, body }: { icon: React.ReactNode; title: st
           height: 34,
           borderRadius: 8,
           background: "var(--accent)",
-          color: "#ffffff",
+          color: "var(--accent-ink)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",

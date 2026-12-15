@@ -234,7 +234,7 @@ func TestBaselineOnlyRecordsWithoutApplyingLaterMigrations(t *testing.T) {
 }
 
 // Every migration in migrations/, in order. Update when adding one.
-var allVersions = []int64{1, 2, 3, 4}
+var allVersions = []int64{1, 2, 3, 4, 5}
 
 func sameVersions(got, want []int64) bool {
 	if len(got) != len(want) {

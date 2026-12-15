@@ -6,7 +6,7 @@ import { LEGAL_CONTACT_EMAIL } from "../siteConfig";
 // When this changes for a new version of the terms, also change
 // TermsVersion in backend/terms.go, so new signups record the version
 // they actually agreed to.
-export const LEGAL_LAST_UPDATED = "26 November 2026";
+export const LEGAL_LAST_UPDATED = "6 December 2026";
 
 // The contact address as page text: a mail link once it is a real
 // address, the placeholder as plain text until then.

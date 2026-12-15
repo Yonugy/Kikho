@@ -8,12 +8,12 @@ import (
 
 // Global leaderboards -- every registered user, no friendship gating. That
 // was a deliberate scope decision for this phase (2026-09-02): the
-// personal-facing public_profile flag gates whether visiting someone's
-// profile PAGE shows anything (see handlePublicProfile), but it doesn't
+// personal-facing profile visibility setting gates what visiting someone's
+// profile PAGE shows (see handlePublicProfile), but it doesn't
 // gate leaderboard membership -- a competitive ranking with an opt-out-by-
 // default majority of entries missing wouldn't be much of a leaderboard.
 // If a future phase wants opt-out-of-ranking too, that's a second,
-// separate flag from public_profile, not a repurposing of it.
+// separate setting, not a repurposing of profile visibility.
 //
 // scope=friends (2026-09-11, direct request, once friendships -- see
 // friends.go -- actually existed to scope by) always includes the
@@ -22,10 +22,14 @@ import (
 // at a ranking you can't see your own position on.
 
 type leaderboardEntry struct {
-	Rank          int    `json:"rank"`
-	Username      string `json:"username"`
-	Value         int    `json:"value"`
-	PublicProfile bool   `json:"public_profile"` // lets the frontend link only entries that actually have a profile page to show
+	Rank     int    `json:"rank"`
+	Username string `json:"username"`
+	Value    int    `json:"value"`
+	// PublicProfile is true when the user's profile visibility is
+	// "everyone". Since 2026-12 the website links every name (a private
+	// page still shows the username and join date), so this is kept for
+	// older clients only.
+	PublicProfile bool `json:"public_profile"`
 }
 
 const leaderboardLimit = 50

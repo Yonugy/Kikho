@@ -30,7 +30,7 @@ export default {
       items: [
         "**Stop one computer uploading:** on the website, open **Settings > Devices** and remove that computer. What it already uploaded stays.",
         "**Stop uploading but keep counting:** in the Kikho app, sign out from the **Account** box. Counts stay on the computer and upload again if you sign back in.",
-        "**Hide your public profile:** untick **Make my profile public** in the website's Settings.",
+        "**Hide your profile stats:** in the website's Settings, choose **Only me** under **Who can see my profile**.",
       ],
     },
   ],

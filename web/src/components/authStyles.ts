@@ -19,7 +19,7 @@ export const authButtonStyle: React.CSSProperties = {
   border: "none",
   borderRadius: 6,
   padding: "10px 12px",
-  color: "#ffffff",
+  color: "var(--accent-ink)",
   fontSize: 14,
   fontWeight: 600,
   cursor: "pointer",

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { login, signup, ApiError } from "../api";
+import KikhoLogo from "./KikhoLogo";
 
 // Turns a failed sign in / sign up into one plain sentence (2026-11).
 // The backend sends a `code` with each error; a few of its sentences are
@@ -74,7 +75,7 @@ export default function Login({ onAuthed }: LoginProps) {
         }}
       >
         <h1 style={{ fontSize: 22, margin: 0, color: "var(--text-primary)" }}>
-          Kikho
+          <KikhoLogo height={34} />
         </h1>
         <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 14 }}>
           {mode === "login" ? "Sign in to your dashboard" : "Create an account"}
@@ -204,7 +205,7 @@ const buttonStyle: React.CSSProperties = {
   border: "none",
   borderRadius: 6,
   padding: "10px 12px",
-  color: "#ffffff",
+  color: "var(--accent-ink)",
   fontSize: 14,
   fontWeight: 600,
   cursor: "pointer",

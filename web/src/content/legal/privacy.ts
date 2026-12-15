@@ -65,7 +65,7 @@ export const privacyPolicy: LegalDoc = {
         "**Your dashboard.** Per-app and per-day details, your devices and your settings are visible only to you.",
         "**Leaderboards.** Once your email is verified, your username, your keystroke totals for today, this week and all time, and your longest streak can appear on the global leaderboard, which shows the top 50. There is no setting to leave the leaderboard yet.",
         "**Friends.** Anyone who knows your username can send you a friend request. Friends you accept see you on their friends leaderboard with the same numbers.",
-        "**Public profile.** Off by default, and only possible with a verified email. If you turn it on, anyone with the link can see your username, the date you joined, your all-time totals for keys, clicks and active minutes, your current and longest streak, and a calendar of daily totals for the last 90 days. It never shows per-app or per-key data.",
+        "**Your profile page.** Anyone with your link can see your username and the date you joined. In Settings you choose who can see the rest: everyone, friends only (the default for new accounts) or only you. Showing it to anyone else needs a verified email. The rest is your all-time totals for keys, clicks and active minutes, your current and longest streak, and a calendar of daily totals for the last 90 days. It never shows per-app or per-key data.",
       ],
     },
 

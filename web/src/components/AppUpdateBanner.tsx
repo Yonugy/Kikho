@@ -12,6 +12,9 @@ import { fetchLatestVersion, isNewer } from "../lib/appVersion";
 //      version is behind the latest release on GitHub. Dismissing it is
 //      remembered per latest version, so it comes back for a newer release.
 //   2. Otherwise the rename notice, once per browser until dismissed.
+//      Never for an account with no computer linked: that is a new user
+//      who never had KeyCount, and the Today tab's Get started card
+//      (GetStartedCard.tsx) tells them what to do instead.
 //      Dismissing banner 1 dismisses this one too, so closing one banner
 //      never makes another appear.
 //
@@ -103,7 +106,7 @@ export default function AppUpdateBanner() {
     );
   }
 
-  if (readKey(RENAME_DISMISSED_KEY) !== "1") {
+  if (devicesQuery.data.length > 0 && readKey(RENAME_DISMISSED_KEY) !== "1") {
     return (
       <Banner
         title="KeyCount is now Kikho."

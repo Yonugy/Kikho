@@ -292,16 +292,25 @@ func TestUnverifiedUsersAreGatedUntilVerified(t *testing.T) {
 		t.Fatalf("global board should list the verified user only: %s", board.Raw)
 	}
 
-	// Even if the flag were somehow on, the public page stays hidden.
-	if _, err := e.srv.DB.Exec(`UPDATE users SET public_profile = true WHERE id = $1`, u.ID); err != nil {
+	// Even if the setting were somehow "everyone", the stats stay hidden
+	// and the page shows as private.
+	if _, err := e.srv.DB.Exec(`UPDATE users SET public_profile = true, profile_visibility = 'everyone' WHERE id = $1`, u.ID); err != nil {
 		t.Fatal(err)
 	}
-	e.want(e.call("GET", "/v1/users/gated/public-profile", "", nil), http.StatusNotFound, "public profile of an unverified user")
+	res := e.call("GET", "/v1/users/gated/public-profile", "", nil)
+	e.want(res, http.StatusOK, "profile of an unverified user")
+	if res.Body["restricted"] != true || res.str("visibility") != "only_me" || res.Body["total_keystrokes"] != nil {
+		t.Fatalf("an unverified user's profile should show as private: %s", res.Raw)
+	}
 
 	e.want(e.call("POST", "/v1/auth/verify-email", "", map[string]string{"token": linkToken(t, e.mail.last(t, u.Email, "Verify your email"))}), http.StatusOK, "verify")
 
 	e.want(e.call("POST", "/v1/friends/friend/accept", u.Access, nil), http.StatusOK, "accept once verified")
-	e.want(e.call("GET", "/v1/users/gated/public-profile", "", nil), http.StatusOK, "public profile once verified")
+	res = e.call("GET", "/v1/users/gated/public-profile", "", nil)
+	e.want(res, http.StatusOK, "public profile once verified")
+	if res.Body["restricted"] != false {
+		t.Fatalf("a verified public profile should show its stats: %s", res.Raw)
+	}
 	board = e.call("GET", "/v1/leaderboards/keystrokes?window=alltime", friend.Access, nil)
 	if !strings.Contains(board.Raw, `"gated"`) {
 		t.Fatalf("global board should list the user once verified: %s", board.Raw)

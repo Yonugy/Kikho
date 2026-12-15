@@ -1,5 +1,21 @@
 # Kikho Dashboard — Phase 3
 
+**Logo, amber and dark only (December 2026).** His logo (the "kikho" wordmark with an amber keycap) was redrawn as SVG from his JPG: `public/kikho-logo.svg` (white letters) and `public/kikho-logo-dark.svg` (near-black letters, for the light share card). `components/KikhoLogo.tsx` shows it in place of the plain "Kikho" text in `PublicNav`, `PublicFooter`, the dashboard header, `Login` and `AuthCard`. The browser tab icon (`public/favicon.svg`, was Vite's default) is the keycap alone, and `public/apple-touch-icon.png` is the keycap on a dark square for phones' home screens (linked in `index.html`, with `theme-color`). The accent is the logo's amber `#e8a44a`, with near-black `--accent-ink` (`#1a1308`) for text on amber backgrounds, since white on amber is only 2.1:1; every button that had white text on the accent now uses `var(--accent-ink)`. The heatmap ramp (`--seq-1` to `--seq-5`) is amber too. The light theme (the `prefers-color-scheme: light` block) was removed, so the site is always dark. The share card draws the logo (`loadCardFonts` also loads both logo files) and uses amber; its own Light option stays, with a deeper amber. The landing page's `dashboard-preview.jpeg` still shows the old orange and font.
+
+**Features page "Try it" (December 2026).** `/features` opens with `components/features/TypingDemo.tsx`: a box that counts keystrokes and clicks the way the Kikho app does (a backspace is a keystroke too), with the Keys tab's `KeyboardHeatmap` lighting up the keys pressed (it takes `minWidth={0}` here so it fits a phone); hovering a key shows its count. Keys are named from `KeyboardEvent.code`; phones that send no key fall back to the input text, so their keyboard can only light letters and digits. The box is emptied after every key, so nothing typed is kept or shown, and nothing is sent. No animation. First version also had a backspace counter, an "uploaded to your account" record and a per-key list; all three were removed the same day at his request (backspaces never appear on the dashboard, the record was too technical, hovering already shows per-key counts). Four lines of the feature text were corrected for the Kikho app: app instead of agent, per-app on Windows and macOS, no key categories, no switch to turn per-key counts off.
+
+**Share cards (December 2026).** A "Share card" button on the Profile tab opens `ShareCardPanel.tsx`: a live preview, the options, and Download, Copy image and Share. `lib/shareCard.ts` draws a 1080x1920 PNG on a canvas in the browser, in the site font, with nothing uploaded. On the card: Kikho and "Every key counts", username, period ("Today, 6 Dec 2026", "Past 7 days", "Past month" or "All time", matching what the backend's week and month ranges cover), the keystroke number, clicks, active minutes, current streak, and optionally the 90-day calendar (on), the profile link (on) and the top 3 apps (off). It starts on All time and dark. Long numbers and names shrink to fit, and when the calendar and top apps are both on a tighter layout is used. Copy image shows only where the browser can put an image on the clipboard, and Share only where it can share files (mostly phones). **Top apps use `/v1/me/apps-breakdown` as it is**, his choice on 2026-12-06: its periods start at UTC midnight (8am in Malaysia), so Today's apps can differ from Today's keystroke total, and app data from before 2 September 2026 credited whole minutes to one app. The dashboard still keeps that endpoint hidden.
+
+**Font (December 2026).** The whole website uses Jersey 10, a free pixel font (SIL Open Font License), chosen after trying Bitcount Grid Double and Single, Pixelify Sans, Tiny5, Handjet and VT323. The two font files and the license text are in `public/fonts/` and load from this site, not Google Fonts, so no other service sees visitors and the Privacy Policy is unchanged. `index.css` declares it with `@font-face` and sets `--font-display` on `body`; `--font-body` (the old system font) is the fallback while it loads. Jersey 10 draws much smaller than other fonts at the same size, so `body` has `font-size-adjust: 0.53`, which scales every size up to the old system font's height without touching the sizes in the code (forms and buttons ask for it again with `font-size-adjust: inherit`, since the browser resets it there). Browsers without `font-size-adjust` (Chrome before 127, Safari before 17) show the text smaller. It has one weight, so `font-synthesis-weight: none` stops the browser faking a smeared bold; bold text keeps the same weight. The share card (`lib/shareCard.ts`) draws in Jersey 10 too; a canvas ignores `font-size-adjust`, and it fakes bold for the big numbers, which looks fine there. Key names on the Keys tab and code text stay monospace. Stat tile numbers size by length (`StatTile.tsx`: 36px up to 7 characters, then 28, then 24). The landing page's `dashboard-preview.jpeg` still shows an older font.
+
+**Profile visibility (December 2026).** Settings has three choices instead of the "Make my profile public" checkbox: Everyone, Friends only (the default for new accounts) and Only me (`SettingsView.tsx`, words in `lib/profileVisibility.ts`). The profile link with Copy shows for every choice in Settings, on the Profile tab and under Invite friends on the Friends tab, with the current choice and a Change button. `/u/:username` gets either the full profile or, for visitors the owner's choice doesn't allow, the username, join date, "Only friends can see this profile" or "This profile is private", and the friend button. Accepting or sending a request there reloads the profile, so becoming friends shows the stats straight away. Every name on the leaderboards and in the friend lists now links to its profile. `fetchPublicProfile` refreshes an expired access token first, because the backend treats an expired token as signed out on that page instead of answering 401. The Privacy Policy describes the three choices and its "Last updated" date moved to 6 December 2026 (TermsVersion `2026-12-06`); existing users are not asked to accept again.
+
+**Friend polish (December 2026).** "Request sent" on a profile has a Cancel request button. The friend lists (`["friends"]`) use `staleTime: 0`, so switching back to a browser tab reloads them and a request sent or cancelled in another tab shows up straight away; every friend action also reloads them when it fails. Friend error messages are turned into sentences on the website (`lib/friendErrors.ts`, the backend's wording is unchanged). The Friends tab's Send request button is dimmed with a not-allowed cursor until a username is typed. Your profile link with a Copy button (`ProfileLinkRow.tsx`) is on the Profile tab and in a new "Invite friends" section on the Friends tab; with a private profile, Friends offers a button to Settings instead. Links styled as buttons get the button hover through the `kc-button-link` class in `index.css`.
+
+**Friend button on public profiles (December 2026).** `components/ProfileFriendButton.tsx` sits under the username on `/u/:username`. Not signed in: "Sign in to add as a friend", which returns to the profile after sign-in (LoginRoute's `state.from`). Signed in, it reads the same `["friends"]` query as the Friends tab and shows nothing on your own profile, "Friends", "Request sent", "Accept friend request" or "Add friend". An unverified email gets a note that friend requests need a verified email. No backend change: it uses the existing friends endpoints. Settings, under the copyable profile link, says anyone with the link can send a friend request.
+
+**Get started card (December 2026).** `components/GetStartedCard.tsx` shows on the Today tab while the account has no computer linked (Settings > Devices is empty), which covers every new signup and anyone who removed all their computers. Three steps, a Download button to `/download` and a help link. No dismiss button: it disappears as soon as a computer signs in. The "KeyCount is now Kikho" notice in `AppUpdateBanner.tsx` is never shown to an account with no computer linked.
+
 **Desktop app updates (November 2026).** `components/AppUpdateBanner.tsx` shows at most one dismissable banner at the top of the dashboard. If any device that uploaded in the last 30 days runs an older app (no `app_version` from the backend, meaning KeyCount 0.2.x or the Python agent, or a Kikho version behind the latest GitHub release), it lists those devices with a Download link. Dismissing it is remembered per latest version in local storage (`kikho:updateBannerDismissed`). Otherwise it shows a one-time "KeyCount is now Kikho" notice (`kikho:renameBannerDismissed`). Settings > Devices shows each computer's app version. Version helpers and the GitHub repo name live in `lib/appVersion.ts`, shared with the download page.
 
 **Privacy Policy and Terms of Use (November 2026).** Public pages at `/privacy` and `/terms`, rendered by `components/legal/LegalPage.tsx` from typed content in `src/content/legal/` (`privacy.ts`, `terms.ts`). The "Last updated" date is `LEGAL_LAST_UPDATED` in `content/legal/meta.ts`. The product name, contact email and country come from `content/siteConfig.ts` (`PRODUCT_NAME`, `LEGAL_CONTACT_EMAIL`, `GOVERNING_COUNTRY`). The sign-up form has a required "I agree" checkbox, and Sign up stays disabled until it is ticked; `signup()` in `api.ts` sends `accept_terms`, which the backend requires. The footer has a Legal column, Settings links both pages under Delete account, and two privacy help articles link to `/privacy`. `vercel.json` already sends every path to `index.html`, so a direct visit or refresh works. When the policy changes, update `TermsVersion` in `backend/terms.go` together with the date.
@@ -432,9 +448,8 @@ metrics as sub-tabs: Keystrokes (with a Today / This week / All time
 window selector) and Longest streak (all-time best, no window -- a
 streak's "window" is inherently its own history). Your own row is
 highlighted and labeled "(you)" if you're on the board. A
-`public_profile` entry's username links to `/u/<username>` (a real
-`<a href>`, not client routing -- see `App.tsx`'s note on why); an entry
-without a public profile renders as plain, unlinked text.
+username links to `/u/<username>` (since 2026-12 every entry, see
+"Profile visibility" at the top).
 
 **Friends** (`FriendsView.tsx`, added 2026-09-11) — a standalone
 top-level tab (not folded into Leaderboards) for the whole request/accept
@@ -444,10 +459,10 @@ current friends list (Remove). One `["friends"]` React Query key backs
 all three lists; every mutation just invalidates it rather than
 hand-patching each list in place -- see the dated section below.
 
-**Settings** (`SettingsView.tsx`, added 2026-09-02) — currently just the
-public-profile opt-in toggle (off by default, matching the backend's own
-default). Turning it on reveals your shareable `/u/<username>` URL with a
-copy button. Deliberately minimal for now, but the natural home for
+**Settings** (`SettingsView.tsx`, added 2026-09-02) — who can see my
+profile (three choices since 2026-12, see the top of this file), your
+shareable `/u/<username>` URL with a copy button, then the account
+sections. Deliberately minimal for now, but the natural home for
 future account settings rather than inventing a new tab each time one
 shows up -- same reasoning as the backend's `handleGetSettings` comment.
 
@@ -461,10 +476,10 @@ is the whole routing story for the one URL that needs to exist outside
 the tab shell. Shows username, member-since date, and three stat tiles
 (total keystrokes, current streak, longest streak) -- nothing else; no
 app-by-app or per-key breakdown is ever exposed here, matching what the
-Settings tab's own copy tells you before you turn this on. A private or
-nonexistent username both render the same "Profile not found" state,
-mirroring the backend's identical-404 behavior (see its own comment on
-why: no username enumeration via response shape).
+Settings tab's own copy tells you before you turn this on. Since 2026-12
+a visitor the owner's setting doesn't allow sees the username, join date
+and a "private" line instead of the stats, and only an unknown username
+renders "Profile not found".
 
 **Profile** (`MyProfileView.tsx`, added 2026-09-02, same day as the two
 views above) — an authenticated tab showing your OWN username,

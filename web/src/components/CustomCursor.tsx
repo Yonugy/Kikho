@@ -53,7 +53,7 @@ export default function CustomCursor() {
     // --accent's resolved value once and keep it fresh across a live
     // light/dark switch (the arrow glyph itself just uses the CSS var
     // directly and needs none of this).
-    let accentColor = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#de5f08";
+    let accentColor = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#e8a44a";
     const schemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
     const refreshAccent = () => {
       accentColor = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || accentColor;

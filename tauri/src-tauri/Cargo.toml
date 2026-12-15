@@ -1,6 +1,6 @@
 [package]
 name = "kikho-app"
-version = "0.3.0"
+version = "0.3.1"
 description = "Kikho desktop agent (Tauri)"
 edition = "2021"
 

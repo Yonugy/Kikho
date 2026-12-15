@@ -494,6 +494,44 @@ func (s *Server) requireVerified(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// viewerID is for pages anyone may open but that show more to some
+// signed-in users (the profile page, 2026-12). It runs the same checks
+// as requireUser, but a missing, bad, expired or ended token just means
+// "signed out" (ok false). It never answers 401, because the website
+// clears the session on any 401 and a visitor reading someone's profile
+// must not be signed out by it.
+func (s *Server) viewerID(r *http.Request) (userID int64, ok bool) {
+	authHeader := r.Header.Get("Authorization")
+	if !strings.HasPrefix(authHeader, "Bearer ") {
+		return 0, false
+	}
+	token, err := jwt.Parse(strings.TrimPrefix(authHeader, "Bearer "), func(t *jwt.Token) (interface{}, error) {
+		return s.JWTSecret, nil
+	})
+	if err != nil || !token.Valid {
+		return 0, false
+	}
+	claims, isMap := token.Claims.(jwt.MapClaims)
+	if !isMap {
+		return 0, false
+	}
+	sub, isNum := claims["sub"].(float64)
+	if !isNum {
+		return 0, false
+	}
+	var validAfter time.Time
+	if err := s.DB.QueryRowContext(r.Context(),
+		`SELECT sessions_valid_after FROM users WHERE id = $1`, int64(sub),
+	).Scan(&validAfter); err != nil {
+		return 0, false
+	}
+	iat, _ := claims["iat"].(float64)
+	if time.Unix(int64(iat), 0).Before(validAfter) {
+		return 0, false
+	}
+	return int64(sub), true
+}
+
 // endAllSessions signs the user out everywhere: every refresh token is
 // revoked, and access tokens issued before `at` stop being accepted (see
 // requireUser). `at` comes from this server's clock, the same clock that

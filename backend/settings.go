@@ -7,9 +7,24 @@ import (
 	"time"
 )
 
+// Profile visibility choices (2026-12, migration 00005). Who can open
+// your /u/username page and see your stats.
+const (
+	visibilityEveryone = "everyone" // anyone with the link
+	visibilityFriends  = "friends"  // accepted friends only (new accounts)
+	visibilityOnlyMe   = "only_me"  // nobody but you
+)
+
+func validVisibility(v string) bool {
+	return v == visibilityEveryone || v == visibilityFriends || v == visibilityOnlyMe
+}
+
 type settingsResponse struct {
-	Username      string `json:"username"`
-	PublicProfile bool   `json:"public_profile"`
+	Username string `json:"username"`
+	// PublicProfile is kept for older clients. It is true only when
+	// ProfileVisibility is "everyone".
+	PublicProfile     bool   `json:"public_profile"`
+	ProfileVisibility string `json:"profile_visibility"`
 	// MemberSince ("2006-01-02", same format as publicProfileResponse's
 	// own field below) was added for the authenticated "Profile" tab --
 	// that tab shows you your own username/member-since/stats regardless
@@ -33,8 +48,8 @@ func (s *Server) loadSettings(r *http.Request, userID int64) (settingsResponse, 
 	var createdAt time.Time
 	var verifiedAt sql.NullTime
 	err := s.DB.QueryRowContext(r.Context(),
-		`SELECT username, public_profile, created_at, email, email_verified_at FROM users WHERE id = $1`, userID,
-	).Scan(&resp.Username, &resp.PublicProfile, &createdAt, &resp.Email, &verifiedAt)
+		`SELECT username, public_profile, profile_visibility, created_at, email, email_verified_at FROM users WHERE id = $1`, userID,
+	).Scan(&resp.Username, &resp.PublicProfile, &resp.ProfileVisibility, &createdAt, &resp.Email, &verifiedAt)
 	if err != nil {
 		return resp, err
 	}
@@ -74,13 +89,14 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 type patchSettingsRequest struct {
+	ProfileVisibility *string `json:"profile_visibility"`
+	// Older clients still send the on/off switch: true means
+	// "everyone", false means "only_me".
 	PublicProfile *bool `json:"public_profile"`
 }
 
-// handlePatchSettings serves PATCH /v1/me/settings. PublicProfile is a
-// pointer so an omitted field is distinguishable from an explicit
-// `false` -- matters once a second settable field exists and a client
-// wants to change just one of them without having to resend both.
+// handlePatchSettings serves PATCH /v1/me/settings. Fields are pointers
+// so an omitted field is distinguishable from an explicit value.
 func (s *Server) handlePatchSettings(w http.ResponseWriter, r *http.Request) {
 	userID := r.Context().Value(userIDKey).(int64)
 
@@ -89,19 +105,35 @@ func (s *Server) handlePatchSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	if req.PublicProfile == nil {
-		writeError(w, http.StatusBadRequest, "public_profile is required")
+	var visibility string
+	switch {
+	case req.ProfileVisibility != nil && req.PublicProfile != nil:
+		writeErrorCode(w, http.StatusBadRequest, codeValidation, "Send profile_visibility or public_profile, not both.")
+		return
+	case req.ProfileVisibility != nil:
+		visibility = *req.ProfileVisibility
+		if !validVisibility(visibility) {
+			writeErrorCode(w, http.StatusBadRequest, codeValidation, "profile_visibility must be everyone, friends or only_me.")
+			return
+		}
+	case req.PublicProfile != nil:
+		visibility = visibilityOnlyMe
+		if *req.PublicProfile {
+			visibility = visibilityEveryone
+		}
+	default:
+		writeErrorCode(w, http.StatusBadRequest, codeValidation, "profile_visibility is required")
 		return
 	}
-	// Turning the public page ON needs a verified email (2026-11).
-	// Turning it off is always allowed.
-	if verified, _ := r.Context().Value(userVerifiedKey).(bool); *req.PublicProfile && !verified {
-		writeErrorCode(w, http.StatusForbidden, codeEmailNotVerified, "Verify your email before making your profile public.")
+	// Letting anyone else see the profile needs a verified email
+	// (2026-11). "Only me" is always allowed.
+	if verified, _ := r.Context().Value(userVerifiedKey).(bool); visibility != visibilityOnlyMe && !verified {
+		writeErrorCode(w, http.StatusForbidden, codeEmailNotVerified, "Verify your email before letting others see your profile.")
 		return
 	}
 
 	if _, err := s.DB.ExecContext(r.Context(),
-		`UPDATE users SET public_profile = $1 WHERE id = $2`, *req.PublicProfile, userID,
+		`UPDATE users SET profile_visibility = $1, public_profile = ($1 = 'everyone') WHERE id = $2`, visibility, userID,
 	); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not update settings")
 		return
@@ -123,6 +155,10 @@ type publicProfileResponse struct {
 	ActiveMinutes   int    `json:"active_minutes"`
 	CurrentStreak   int    `json:"current_streak"`
 	LongestStreak   int    `json:"longest_streak"`
+	// Visibility is the owner's setting, so the owner's own view can say
+	// who else sees the page. Restricted is false here.
+	Visibility string `json:"visibility"`
+	Restricted bool   `json:"restricted"`
 	// Activity is the last publicProfileActivityDays days of daily
 	// keystroke totals for the calendar on /u/:username. Days with no
 	// activity have no entry. Still no per-key or per-app data on the
@@ -138,31 +174,44 @@ type publicActivityDay struct {
 	TotalClicks int `json:"total_clicks"`
 }
 
+// restrictedProfileResponse is what someone who may not see the stats
+// gets: the username and join date only, like a private Instagram page.
+// Visibility tells the page which line to show ("only friends can see
+// this" or "this profile is private").
+type restrictedProfileResponse struct {
+	Username    string `json:"username"`
+	MemberSince string `json:"member_since"`
+	Visibility  string `json:"visibility"`
+	Restricted  bool   `json:"restricted"` // always true
+}
+
 // Matches the 90-day window the dashboard's Heatmap component draws.
 const publicProfileActivityDays = 90
 
-// handlePublicProfile serves GET /v1/users/{username}/public-profile --
-// deliberately NO auth required, since the entire point of a "public"
-// profile is that it's reachable by a shareable link from someone who
-// isn't signed in (or even a Kikho user) at all. Returns 404 both for
-// a username that doesn't exist and for one that exists but hasn't opted
-// into public_profile -- the same response either way, so a prober can't
-// use this endpoint to distinguish "no such user" from "exists but kept
-// private."
+// handlePublicProfile serves GET /v1/users/{username}/public-profile.
+// Signing in is optional (2026-12): the page is reachable by a shareable
+// link from someone who isn't signed in, and a signed-in visitor may see
+// more. Who sees the stats:
+//   - the owner, always
+//   - anyone, when the owner chose "everyone"
+//   - accepted friends, when the owner chose "friends"
+//
+// Everyone else gets 200 with only the username and join date (like a
+// private Instagram page). An owner whose email isn't verified shows as
+// "only_me" to others, a second lock behind handlePatchSettings. An
+// unknown username is 404.
 func (s *Server) handlePublicProfile(w http.ResponseWriter, r *http.Request) {
 	username := r.PathValue("username")
 
 	var userID int64
 	var memberSince time.Time
-	// A profile is only shown for a verified email (2026-11). An
-	// unverified user cannot switch public_profile on in the first place
-	// (handlePatchSettings), this is the second lock on the same door.
-	var isPublic bool
+	var visibility string
+	var verified bool
 	err := s.DB.QueryRowContext(r.Context(),
-		`SELECT id, created_at, public_profile AND email_verified_at IS NOT NULL FROM users WHERE username = $1`, username,
-	).Scan(&userID, &memberSince, &isPublic)
-	if err == sql.ErrNoRows || !isPublic {
-		writeError(w, http.StatusNotFound, "no public profile for that username")
+		`SELECT id, created_at, profile_visibility, email_verified_at IS NOT NULL FROM users WHERE username = $1`, username,
+	).Scan(&userID, &memberSince, &visibility, &verified)
+	if err == sql.ErrNoRows {
+		writeError(w, http.StatusNotFound, "no profile for that username")
 		return
 	}
 	if err != nil {
@@ -170,9 +219,39 @@ func (s *Server) handlePublicProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	viewer, signedIn := s.viewerID(r)
+	isOwner := signedIn && viewer == userID
+	shown := visibility
+	if !verified && !isOwner {
+		shown = visibilityOnlyMe
+	}
+	allowed := isOwner || shown == visibilityEveryone
+	if !allowed && shown == visibilityFriends && signedIn {
+		var friends bool
+		if err := s.DB.QueryRowContext(r.Context(),
+			`SELECT EXISTS (SELECT 1 FROM friendships WHERE status = 'accepted'
+			   AND ((requester_id = $1 AND addressee_id = $2) OR (requester_id = $2 AND addressee_id = $1)))`,
+			viewer, userID,
+		).Scan(&friends); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not load profile")
+			return
+		}
+		allowed = friends
+	}
+	if !allowed {
+		writeJSON(w, http.StatusOK, restrictedProfileResponse{
+			Username:    username,
+			MemberSince: memberSince.Format("2006-01-02"),
+			Visibility:  shown,
+			Restricted:  true,
+		})
+		return
+	}
+
 	resp := publicProfileResponse{
 		Username:    username,
 		MemberSince: memberSince.Format("2006-01-02"),
+		Visibility:  shown,
 		Activity:    []publicActivityDay{},
 	}
 

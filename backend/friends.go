@@ -18,8 +18,10 @@ import (
 // shape.
 
 type friendEntry struct {
-	Username      string `json:"username"`
-	PublicProfile bool   `json:"public_profile"`
+	Username string `json:"username"`
+	// True when this user's profile visibility is "everyone" (kept in
+	// step by handlePatchSettings).
+	PublicProfile bool `json:"public_profile"`
 }
 
 // lookupUserByUsername is the same username->id/public_profile lookup

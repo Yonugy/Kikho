@@ -18,17 +18,16 @@ export default {
     {
       type: "steps",
       items: [
-        "In Kikho, untick **Start Kikho when I sign in to this computer**, so Windows does not keep a startup entry for an app that is gone.",
         "Quit Kikho from its tray icon.",
         "Open Windows **Settings > Apps**, find **Kikho** in the list of installed apps, and choose **Uninstall**.",
-        "The uninstaller offers **Delete the application data**. That removes the app's own settings folders, but not your counts.",
+        "The uninstaller offers **Delete the application data**. That removes the app's own settings folders, but not your counts. Either way it also removes Kikho's start-at-login entry.",
       ],
     },
     { type: "h", text: "Uninstall on macOS" },
     {
       type: "steps",
       items: [
-        "In Kikho, untick **Start Kikho when I sign in to this computer**.",
+        "In Kikho, untick **Start Kikho when I sign in to this computer**. Dragging the app to the Trash does not remove its login item, so do this first.",
         "Quit Kikho from its menu bar icon.",
         "Drag **Kikho** from **Applications** to the Trash.",
         "Optional: in **System Settings > Privacy & Security > Input Monitoring**, select Kikho and remove it with the minus (−) button.",

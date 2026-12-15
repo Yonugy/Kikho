@@ -8,8 +8,10 @@ package main
 //
 // TermsVersion is the version new signups agree to. Change it together
 // with LEGAL_LAST_UPDATED in web/src/content/legal/meta.ts whenever the
-// pages change in a way people should agree to again.
-const TermsVersion = "2026-11-26"
+// pages change. Existing users are not asked to accept again: the
+// 2026-12-06 change (profile visibility in the Privacy Policy) only
+// moved the date, and nothing reads terms_version to block anyone.
+const TermsVersion = "2026-12-06"
 
 // codeTermsNotAccepted: a signup without "accept_terms": true. The
 // website always sends it once its box is ticked. Kikho 0.3.0 and later

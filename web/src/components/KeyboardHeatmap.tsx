@@ -3,6 +3,9 @@ import type { LocalKeyStat } from "../localApi";
 
 interface KeyboardHeatmapProps {
   keys: LocalKeyStat[];
+  // Narrowest the keyboard gets before it scrolls sideways. The Features
+  // page demo (2026-12) passes 0 so the whole keyboard fits on a phone.
+  minWidth?: number;
 }
 
 // Same sequential blue ramp as the History tab's activity calendar
@@ -85,7 +88,7 @@ const ROWS: KeySpec[][] = [
 // roughly square at 1000px, just bigger.
 const BASE_WIDTH = 620;
 
-export default function KeyboardHeatmap({ keys }: KeyboardHeatmapProps) {
+export default function KeyboardHeatmap({ keys, minWidth = 320 }: KeyboardHeatmapProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -124,7 +127,7 @@ export default function KeyboardHeatmap({ keys }: KeyboardHeatmapProps) {
   };
 
   return (
-    <div ref={wrapperRef} style={{ width: "100%", minWidth: 320, height: naturalHeight * scale || undefined }}>
+    <div ref={wrapperRef} style={{ width: "100%", minWidth, height: naturalHeight * scale || undefined }}>
       <div ref={innerRef} style={{ width: BASE_WIDTH, transform: `scale(${scale})`, transformOrigin: "top left" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: "4px 0" }}>
           {ROWS.map((row, ri) => (

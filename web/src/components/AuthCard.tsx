@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import KikhoLogo from "./KikhoLogo";
 
 // Shared shell for the small account pages added 2026-11 (forgot
 // password, reset password, verify email, confirm email change): the same
@@ -38,8 +39,8 @@ export default function AuthCard({ title, children }: AuthCardProps) {
           gap: 14,
         }}
       >
-        <Link to="/" style={{ color: "var(--text-muted)", fontSize: 13, textDecoration: "none" }} data-click-sound>
-          Kikho
+        <Link to="/" style={{ color: "var(--text-muted)", fontSize: 13, textDecoration: "none", width: "fit-content" }} data-click-sound>
+          <KikhoLogo height={22} />
         </Link>
         <h1 style={{ fontSize: 22, margin: 0, color: "var(--text-primary)" }}>{title}</h1>
         {children}

@@ -40,8 +40,8 @@ Where to look:
 | GET  | `/v1/me/day-buckets?since=&until=` | user JWT     | Per-minute activity totals (all apps summed) for an exact `since`/`until` unix-second window -- the caller computes that window as one local calendar day (see `day_buckets.go`'s handler comment for the full contract). Powers the dashboard's intraday timeline. Added 2026-09-01. |
 | GET  | `/v1/me/day-apps?since=&until=` | user JWT       | Same since/until contract as `day-buckets`, grouped by `app_name` instead of by minute -- per-app keystroke/click totals for one exact local day. Added 2026-09-02, see the dated section below. |
 | POST | `/v1/auth/refresh`            | none (refresh token in body) | Rotates a refresh token: revokes it and returns a fresh (access, refresh) pair. Added 2026-09-02, see the dated section below. |
-| GET  | `/v1/me/settings`             | user JWT           | Returns `{username, public_profile, member_since, email, email_verified, pending_email}`. `member_since` was added so the frontend's authenticated Profile tab always has it, regardless of `public_profile` -- see the dated section below. The last three were added 2026-11. |
-| PATCH | `/v1/me/settings`            | user JWT           | Body `{public_profile: bool}` -- toggles the opt-in public profile page. Turning it on needs a verified email (403 `email_not_verified` otherwise). |
+| GET  | `/v1/me/settings`             | user JWT           | Returns `{username, public_profile, profile_visibility, member_since, email, email_verified, pending_email}`. `profile_visibility` is `everyone`, `friends` or `only_me` (2026-12, see "Profile visibility"). `public_profile` is kept for older clients and is true only for `everyone`. `member_since` was added so the frontend's authenticated Profile tab always has it -- see the dated section below. The last three were added 2026-11. |
+| PATCH | `/v1/me/settings`            | user JWT           | Body `{profile_visibility: "everyone" \| "friends" \| "only_me"}`. The old `{public_profile: bool}` still works (true means `everyone`, false means `only_me`). Sending both, neither or an unknown value is 400 `validation`. `everyone` and `friends` need a verified email (403 `email_not_verified` otherwise). |
 | POST | `/v1/me/change-password`      | user JWT           | Body `{current_password, new_password}`. Signs every session out and returns a fresh token pair for the caller. 403 `wrong_password` if the current password is wrong. Added 2026-11. |
 | POST | `/v1/me/change-email`         | user JWT           | Body `{password, new_email}`. Emails a confirmation link to the new address. The email changes only when that link is opened. Added 2026-11. |
 | POST | `/v1/me/delete-account`       | user JWT           | Body `{password}`. Deletes the account and all of its data. Added 2026-11. |
@@ -49,7 +49,7 @@ Where to look:
 | DELETE | `/v1/me/devices/{id}`       | user JWT           | Switches that device's token off. Its uploaded history stays. Added 2026-11. |
 | GET  | `/v1/leaderboards/keystrokes?window=&scope=` | user JWT | Top 50 by total keystrokes. `window` is `daily` / `weekly` / `alltime`, defaults to `daily`. `scope` is `global` (default) or `friends` (you + your accepted friends only), added 2026-09-11. Users with zero activity in the window are omitted. Since 2026-11 the global scope also omits users with an unverified email. |
 | GET  | `/v1/leaderboards/streak?scope=` | user JWT       | Top 50 by all-time longest streak (not current streak). `scope` is `global` (default) or `friends`, added 2026-09-11. Same unverified rule as above. |
-| GET  | `/v1/users/{username}/public-profile` | none       | No auth required -- the point of a shareable link. 404s identically for a nonexistent username, an existing-but-private one, and since 2026-11 one whose email is unverified. |
+| GET  | `/v1/users/{username}/public-profile` | optional user JWT | Sign-in optional (2026-12). The owner, anyone for `everyone`, and accepted friends for `friends` get the full profile with `visibility` and `restricted: false`. Everyone else gets 200 `{username, member_since, visibility, restricted: true}`. An unverified owner shows as `only_me` to others. A bad, expired or ended token counts as signed out and never gives 401. Only an unknown username is 404. |
 | GET  | `/v1/friends`                 | user JWT           | Returns `{friends, incoming_requests, outgoing_requests}` -- see the 2026-09-11 dated section below. |
 | POST | `/v1/friends/request`         | user JWT, verified email | Body `{username}` -- sends a friend request. 409s on self, duplicate, already-friends, or a reverse pending request. 403 `email_not_verified` for an unverified sender since 2026-11. |
 | POST | `/v1/friends/{username}/accept` | user JWT, verified email | Accepts an incoming request. 403 `email_not_verified` for an unverified user since 2026-11. |
@@ -200,9 +200,9 @@ An unverified account can do everything that only affects the person themselves.
 | Sign in on the website and in the desktop app | Appear on the global leaderboard |
 | Track, sync and view their own dashboard | Send a friend request |
 | Register and remove devices | Accept a friend request |
-| Change password or email, delete the account | Switch on the public profile |
+| Change password or email, delete the account | Let anyone else see their profile stats (`everyone` or `friends`) |
 
-The locked actions answer 403 with code `email_not_verified` and the sentence "Verify your email to use this." The global leaderboard does not return an error. It leaves the person out, and the website shows a note explaining why. A public profile address for an unverified account answers 404, the same as a profile that does not exist.
+The locked actions answer 403 with code `email_not_verified` and the sentence "Verify your email to use this." The global leaderboard does not return an error. It leaves the person out, and the website shows a note explaining why. The profile page of an unverified account shows as private (`only_me`) to everyone but the owner.
 
 Every account that existed before this release counts as verified.
 
@@ -263,7 +263,7 @@ One thing is not deleted. The desktop app keeps its own data file on each comput
 |---|---|---|---|
 | Opens Settings, Devices | Active devices are listed with their system and last sync time | The list | 200 |
 | Presses Remove and then "Yes, remove" | That device's token is switched off. What it already uploaded stays. | "Removed NAME. It can no longer upload to your account." | 200 |
-| The removed computer tries to sync | The upload is refused. The app keeps counting locally. | In app version 0.2.2 and later, "This device was removed from your account. Sign in again." | 401 |
+| The removed computer tries to sync | The upload is refused. The app keeps counting locally. | In Kikho 0.3.0 and later, "This device was removed from your account. Sign in again." The older KeyCount app shows "sync failed (401)". | 401 |
 | Signs in again on that computer | It is registered as a new device and uploads what it had queued | It appears in the list again | 201 |
 
 ### Emailed links
@@ -362,6 +362,7 @@ Added 2026-11. The schema used to be one block of `CREATE TABLE IF NOT EXISTS` t
 | `00002_accounts.sql` | Lowercase emails, email verification, session ending, device removal, the `email_tokens` table |
 | `00003_terms.sql` | `terms_accepted_at` and `terms_version` on `users`, both empty for existing accounts |
 | `00004_device_version.sql` | `app_version` on `devices`, empty until a device reports one |
+| `00005_profile_visibility.sql` | `profile_visibility` on `users`. Public profiles become `everyone`, private ones `only_me`, new accounts start as `friends` |
 
 **When they run.** On every server start, before it accepts requests. If a migration fails the server does not start. Each migration runs inside one transaction, so a failure leaves nothing half done.
 
@@ -379,7 +380,7 @@ Each uses `DATABASE_URL`, so it can be pointed at any database from your own mac
 
 **Adding a migration.**
 
-1. Create `migrations/00003_short_name.sql`. Use the next number.
+1. Create `migrations/00006_short_name.sql`. Use the next number, and add it to `allVersions` in `migrate_test.go`.
 2. Put the change under `-- +goose Up` and its reverse under `-- +goose Down`.
 3. Never edit a migration that has already run anywhere. Write a new one instead.
 4. Run the tests. They apply every migration to an empty database and to an old-style one.
@@ -397,7 +398,7 @@ Each uses `DATABASE_URL`, so it can be pointed at any database from your own mac
 
 | Variable | Required | Default | Meaning |
 |---|---|---|---|
-| `DATABASE_URL` | yes in production | local `keycount` database | Postgres connection string |
+| `DATABASE_URL` | yes in production | local `keycount` database | Postgres connection string. On Neon use the **direct** string (Connect, Connection pooling off), never the `-pooler` one. See "Database connection" below. |
 | `JWT_SECRET` | yes | none | Long random string that signs access tokens |
 | `ADDR` | no | `:8080` | Address the server listens on |
 | `ALLOWED_ORIGINS` | yes in production | `http://localhost:5173` | Website addresses allowed to call the API from a browser, separated by commas |
@@ -409,6 +410,14 @@ Each uses `DATABASE_URL`, so it can be pointed at any database from your own mac
 | `TRUSTED_PROXY_HOPS` | no | `0` | See "Attempt limits". `3` on Render. |
 | `LOG_CLIENT_IP` | no | off | Set to `1` to log how the network address was chosen. Any other value, such as `0`, is off. For a one-time check only. |
 | `TEST_DATABASE_URL` | tests only | none | A database whose name ends in `_test`. The tests erase it. |
+
+## Database connection
+
+Use Neon's direct connection string for `DATABASE_URL`, not the pooled one (the host name of a pooled string contains `-pooler`).
+
+Why: the Postgres driver here (`lib/pq`) sends a query with parameters in two steps. Neon's pooler (PgBouncer in transaction mode) can hand the second step to a different database connection, which then runs another request's query. Found on the live site on 2026-12-06: the dashboard's By app list sometimes showed per-minute timestamps such as `2026-12-04 16:53:00+00` instead of app names (the hourly chart's rows, read as if they were app rows), and the dashboard often showed red "Couldn't load" lines on first open. Refreshing fixed it each time. Writes take the same path, so a swapped write could change the wrong row. Switching Render's `DATABASE_URL` to the direct string fixed it.
+
+One backend instance with Go's connection pool stays far below Neon's limit for direct connections. If the backend is ever run as several instances, or the pooled string is needed again, switch the driver to one that works with transaction pooling first.
 
 ## Third-party setup
 
@@ -436,6 +445,24 @@ Steps on other websites for this release. Menu names may differ slightly from wh
 4. Vercel needs no new settings. Confirm its deploy finished.
 5. On the live site, sign up with a test email, verify it, reset the password, change the email, remove a device and delete the test account. Check the spam folder.
 
+## Profile visibility
+
+Added 2026-12 (migration 00005). Who can see the stats on `/u/username`, chosen in the website's Settings:
+
+| Setting | Who sees the stats |
+|---|---|
+| `everyone` | anyone with the link, signed in or not |
+| `friends` | accepted friends. The default for new accounts |
+| `only_me` | nobody but the owner |
+
+- **Everyone else** gets the username and join date only, with `restricted: true`, like a private Instagram page. So the page now tells apart a username that exists from one that does not (404). That is the agreed trade for showing private profiles this way.
+- **The owner** always sees the full page.
+- **An unverified email** shows as `only_me` to others whatever the setting, and PATCH refuses `everyone` and `friends` until the email is verified.
+- **Sign-in is optional** on that endpoint (`viewerID` in `auth.go`). A bad, expired or ended token counts as signed out and never gives 401, because the website signs you out on any 401. The website refreshes an expired access token before asking (`fetchPublicProfile` in `web/src/api.ts`), so a friend is not shown the private view after 15 minutes.
+- **Existing accounts** kept what they had: public became `everyone`, private became `only_me`.
+- **`public_profile`** stays and is updated together with `profile_visibility` (true only for `everyone`), so older clients and a rollback still work.
+- **Friend requests** do not depend on the setting. Anyone signed in and verified can still send one.
+
 ## Terms of Use and Privacy Policy
 
 Added 2026-11. The website has a Privacy Policy at `/privacy` and Terms of Use at `/terms` (text in `web/src/content/legal/`).
@@ -443,7 +470,7 @@ Added 2026-11. The website has a Privacy Policy at `/privacy` and Terms of Use a
 - **Signup** must send `"accept_terms": true`. The server stores the time in `terms_accepted_at` and the constant `TermsVersion` from `terms.go` in `terms_version`. Without it the answer is 400 `terms_not_accepted` and nothing is created.
 - **Who sends it.** The website, once its checkbox is ticked. Kikho 0.3.0 and later, whose sign-up form says that creating an account means agreeing. KeyCount 0.2.x and the Python agent do not send it, so creating an account from them is refused with a sentence that points to the website. Signing in from any version works as before.
 - **Existing accounts** keep both columns empty and are never blocked.
-- **A new version of the terms.** Change `TermsVersion` and `LEGAL_LAST_UPDATED` in `web/src/content/legal/meta.ts` together. New signups then record the new version. Existing users are not asked again: nothing in the code does that yet.
+- **A new version of the terms.** Change `TermsVersion` and `LEGAL_LAST_UPDATED` in `web/src/content/legal/meta.ts` together. New signups then record the new version. Existing users are not asked again: nothing in the code does that yet. The current version is `2026-12-06`, when the Privacy Policy started describing profile visibility.
 
 ## The rename to Kikho
 
@@ -488,7 +515,7 @@ createdb keycount_test
 TEST_DATABASE_URL="postgres://keycount:keycount@localhost:5432/keycount_test?sslmode=disable" go test ./...
 ```
 
-Tests that need a database are skipped when `TEST_DATABASE_URL` is not set. They erase the database they are given, so they refuse to run unless its name ends in `_test`. They cover link expiry and reuse, the attempt limits, the session ending rules, the unverified account rules, account deletion and the migrations including the baseline check.
+Tests that need a database are skipped when `TEST_DATABASE_URL` is not set. They erase the database they are given, so they refuse to run unless its name ends in `_test`. They cover link expiry and reuse, the attempt limits, the session ending rules, the unverified account rules, account deletion, profile visibility for every kind of visitor and the migrations including the baseline check.
 
 
 ## CORS
@@ -535,7 +562,8 @@ One row per account.
 | `username` | text, unique | display name |
 | `password_hash` | text | your password, never stored in plain text -- run through `bcrypt` before saving |
 | `created_at` | timestamp | when you signed up |
-| `public_profile` | boolean | whether the opt-in public profile page is on |
+| `public_profile` | boolean | kept in step with `profile_visibility`: true only for `everyone`. Read by the friends list and leaderboards for older clients |
+| `profile_visibility` | text | who can see the profile stats: `everyone`, `friends` (default for new accounts) or `only_me`. Added 2026-12 |
 | `email_verified_at` | timestamp, nullable | when the email was verified. Empty means not verified. Accounts that existed before 2026-11 were filled in with their sign-up time. |
 | `sessions_valid_after` | timestamp | access tokens issued before this moment are refused. Moved forward by a password reset or change. |
 | `terms_accepted_at` | timestamp, nullable | when the Terms of Use and Privacy Policy were accepted at signup. Empty for accounts made before 2026-11-26. |

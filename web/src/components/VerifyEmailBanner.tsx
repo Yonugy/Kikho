@@ -52,7 +52,7 @@ export default function VerifyEmailBanner() {
       <div style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.5, flex: "1 1 260px" }}>
         <strong style={{ color: "var(--text-primary)" }}>Verify your email.</strong> We sent a link to{" "}
         <strong>{settings.email}</strong>. Until you open it you won't appear on the global leaderboard,
-        and friend requests and the public profile stay locked. Your counts keep syncing either way.
+        friend requests stay locked, and nobody else can see your profile stats. Your counts keep syncing either way.
         {notice && (
           <div style={{ marginTop: 6, color: notice.ok ? "var(--success)" : "#e34948" }}>{notice.text}</div>
         )}
