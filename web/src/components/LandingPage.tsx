@@ -146,7 +146,10 @@ export default function LandingPage() {
             that's kept this page free of fabricated testimonials or
             social-proof numbers. Colors hardcoded light-on-dark (not
             var(--text-primary) etc) now that the starfield backs the
-            whole page -- see the file-level note above. */}
+            whole page -- see the file-level note above.
+            2026-12: retaken with the current look (amber, Jersey 10,
+            logo), and the fake window bar with three dots above it was
+            removed at his request. */}
         <section style={{ borderTop: "1px solid rgba(255,255,255,0.1)", padding: "56px 32px 40px" }}>
           <div style={{ maxWidth: 900, margin: "0 auto", textAlign: "center" }}>
             <h2 style={{ fontSize: 24, margin: "0 0 8px", color: "#ffffff" }}>
@@ -164,14 +167,6 @@ export default function LandingPage() {
                 boxShadow: "0 20px 60px rgba(0,0,0,0.5)",
               }}
             >
-              <div
-                aria-hidden="true"
-                style={{ display: "flex", gap: 6, padding: "10px 14px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}
-              >
-                <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#5f5a54" }} />
-                <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#5f5a54" }} />
-                <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#5f5a54" }} />
-              </div>
               <img
                 src="/dashboard-preview.jpeg"
                 alt="Kikho dashboard Today view, showing a keystroke chart, streak, and per-app breakdown"
