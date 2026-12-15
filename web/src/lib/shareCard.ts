@@ -217,11 +217,18 @@ function drawCalendar(ctx: CanvasRenderingContext2D, p: Palette, history: DaySta
 const TILE_H = 170;
 const TILE_GAP = 24;
 
-function drawTiles(ctx: CanvasRenderingContext2D, p: Palette, stats: Stats, y: number): number {
+function drawTiles(ctx: CanvasRenderingContext2D, p: Palette, stats: Stats, range: Range, y: number): number {
+  // All time cards show the longest streak (2026-12, his choice): every
+  // other number on them is all-time too, and it never drops back to 0.
+  // The shorter periods keep the current streak.
+  const streak =
+    range === "all"
+      ? { label: "Longest streak", value: plural(stats.longest_streak, "day") }
+      : { label: "Current streak", value: plural(stats.current_streak, "day") };
   const tiles = [
     { label: "Clicks", value: stats.total_clicks.toLocaleString() },
     { label: "Active minutes", value: stats.active_minutes.toLocaleString() },
-    { label: "Current streak", value: plural(stats.current_streak, "day") },
+    streak,
   ];
   const w = (INNER - TILE_GAP * 2) / 3;
   tiles.forEach((t, i) => {
@@ -379,7 +386,7 @@ export function drawShareCard(canvas: HTMLCanvasElement, data: CardData, opts: C
   ctx.fillText(data.stats.total_keystrokes === 1 ? "keystroke" : "keystrokes", PAD, y);
   y += 44 + layout.gap;
 
-  y += drawTiles(ctx, p, data.stats, y) + layout.gap;
+  y += drawTiles(ctx, p, data.stats, opts.range, y) + layout.gap;
   if (opts.showCalendar) y += drawCalendar(ctx, p, data.history, y, layout.calWidth) + layout.gap;
   if (opts.showApps && data.apps) drawApps(ctx, p, data.apps, y, layout.appRow);
 }
