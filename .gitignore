@@ -10,3 +10,6 @@ dist/
 
 keycount-agent.spec
 .github/workflows/release.yml
+
+# Files saved by the Claude desktop app, not part of the project
+Claude outputs/
